@@ -604,7 +604,7 @@ Assert-SectionLayout `
     -ExpectedFooters 1 `
     -SectionIndex 2 `
     -HeaderDefault $true `
-    -HeaderFirst $false `
+    -HeaderFirst $true `
     -HeaderEven $false `
     -FooterDefault $false `
     -FooterFirst $true `
@@ -840,7 +840,7 @@ Assert-SectionLayout `
     -ExpectedFooters 1 `
     -SectionIndex 2 `
     -HeaderDefault $true `
-    -HeaderFirst $false `
+    -HeaderFirst $true `
     -HeaderEven $false `
     -FooterDefault $false `
     -FooterFirst $true `
