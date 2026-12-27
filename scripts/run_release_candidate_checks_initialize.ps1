@@ -409,8 +409,19 @@ $projectTemplateWorkflowDashboardMarkdownPath = if ($projectTemplateWorkflowDash
 New-Item -ItemType Directory -Path $resolvedSummaryOutputDir -Force | Out-Null
 New-Item -ItemType Directory -Path $reportDir -Force | Out-Null
 
+# Only a clean checkout can supply Word evidence for a hosted release.
+# Ordinary preflights also work in source archives or a development tree.
+$sourceCommit = ""
+if ((Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $repoRoot '.git'))) {
+    $trackedChanges = & git -C $repoRoot status --porcelain --untracked-files=no
+    if ($LASTEXITCODE -eq 0 -and -not $trackedChanges) {
+        $sourceCommit = [string](& git -C $repoRoot rev-parse --verify HEAD)
+    }
+}
+
 $summary = [ordered]@{
     schema = "featherdoc.release_candidate_summary"
+    source_commit = $sourceCommit
     generated_at = (Get-Date).ToString("s")
     workspace = $repoRoot
     build_dir = $resolvedBuildDir

@@ -9,6 +9,32 @@ The first example runs without Microsoft Word, Qt or an input document.
 The source archive includes ``samples/quickstart`` starting with ``v1.14.0``.
 When upgrading from 1.13.x, rebuild applications against the 1.14 library.
 
+Windows x64 users can skip the library build with the :doc:`prebuilt Core package <releases>`.
+The quotation example below was added after the v1.14.0 source archive.
+
+Fill a quotation template
+-------------------------
+
+.. figure:: ../assets/showcase/quotation.png
+   :alt: A bilingual quotation after filling eleven Word bookmarks
+   :class: quote-preview
+
+   Word renders the saved DOCX. The sample itself runs without Office.
+
+The commands below also build ``quotation``. The ``fill_quotation`` test reads
+the template copied by CMake and writes ``build/quickstart/quotation.docx``.
+Change the values in ``quotation.cpp`` and rebuild to try your own client data.
+Keep the bookmark names in the template. The amounts are example inputs, including the total.
+
+.. literalinclude:: ../../samples/quickstart/quotation.cpp
+   :language: cpp
+   :start-at: const auto result
+   :end-before: if (auto error = doc.save_as
+   :dedent: 4
+
+See :doc:`api/template_part` for missing bookmark handling and :doc:`api/table`
+for changing the table structure.
+
 Install And Build
 -----------------
 

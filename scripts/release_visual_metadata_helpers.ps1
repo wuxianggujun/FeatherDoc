@@ -1,5 +1,12 @@
 Set-StrictMode -Version Latest
 
+function Get-HostedReleaseInstructions {
+    'Choose `Release Refresh` (`.github/workflows/release-refresh.yml`) in Actions and click `Run workflow` for a read-only `windows-msvc-release-assets-preview` build.'
+    'Complete Word screenshot review on the merged master commit. Check the public notes and sanitized evidence before tagging.'
+    'For the default report paths, run `python scripts/hosted_release.py prepare --notes output/release-candidate-checks/report/release_body.zh-CN.md --push-tag` to stage a new draft and push its version tag.'
+    'The tag triggers `Release Publish` (`.github/workflows/release-publish.yml`). Check the hosted Windows build, three asset digests and final release page. Do not also run the manual publishing commands.'
+}
+
 function Convert-VisualReviewTimestamp {
     param($Value)
 

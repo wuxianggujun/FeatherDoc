@@ -6,6 +6,12 @@ Table, TableRow, And TableCell
 ``featherdoc::TableCell`` edits cell content, size, merge state, borders,
 shading, margins, and paragraphs.
 
+.. figure:: ../../assets/showcase/merged-cells.png
+   :alt: Word table with a merged heading, a two-row label and shaded bilingual cells
+
+   Word rendering of the table smoke sample. The left cell spans two rows.
+   The colored cells on the right retain separate borders and text wrapping.
+
 Indexing, Units, And Return Semantics
 -------------------------------------
 

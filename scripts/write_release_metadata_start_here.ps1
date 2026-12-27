@@ -667,10 +667,6 @@ if ($releaseVersion) {
     $githubRefreshCommand += (' -ReleaseTag "v{0}"' -f $releaseVersion)
 }
 $githubPublishCommand = $githubRefreshCommand + " -Publish"
-$refreshWorkflowName = "Release Refresh"
-$refreshWorkflowFile = ".github/workflows/release-refresh.yml"
-$publishWorkflowName = "Release Publish"
-$publishWorkflowFile = ".github/workflows/release-publish.yml"
 
 $lines = New-Object 'System.Collections.Generic.List[string]'
 [void]$lines.Add("# Release Metadata Start Here")
@@ -953,14 +949,11 @@ if ($requiresProjectTemplateGovernanceSignoff -or $hasProjectTemplateReleaseEntr
 [void]$lines.Add("")
 [void]$lines.Add('This command uploads the ZIPs, syncs audited notes, and passes `-Publish` through so the target GitHub Release can become public.')
 [void]$lines.Add("")
-[void]$lines.Add(('If the validated bundle already exists in a self-hosted Windows runner workspace, you may trigger GitHub Actions `{0}` (`{1}`) for a safe refresh, or `{2}` (`{3}`) for the final public release, instead of running the wrapper locally.' -f $refreshWorkflowName, $refreshWorkflowFile, $publishWorkflowName, $publishWorkflowFile))
-[void]$lines.Add("")
-[void]$lines.Add("### GitHub Web UI: 4-Step Runbook")
-[void]$lines.Add("")
-[void]$lines.Add(('1. Open the repository `Actions` tab and choose `{0}` for a safe refresh, or `{1}` for the final public release.' -f $refreshWorkflowName, $publishWorkflowName))
-[void]$lines.Add('2. Pick the branch that already contains this validated release bundle in the self-hosted runner workspace and click `Run workflow`.')
-[void]$lines.Add('3. No additional form input is required; wait for the job to finish, then inspect the uploaded artifact (`release-refresh-output` or `release-publish-output`) if you need the packaged ZIPs.')
-[void]$lines.Add("4. Check the GitHub Release page. Use the refresh workflow for note/asset updates that should stay private, and the publish workflow only after final local Word signoff is complete.")
+[void]$lines.Add('### Recommended GitHub Actions workflow')
+[void]$lines.Add('')
+foreach ($instruction in Get-HostedReleaseInstructions) {
+    [void]$lines.Add("- $instruction")
+}
 
 New-Item -ItemType Directory -Path (Split-Path -Parent $resolvedOutputPath) -Force | Out-Null
 Write-Utf8NoBomFile -Path $resolvedOutputPath -Text ($lines -join [Environment]::NewLine)

@@ -58,14 +58,14 @@ candidate summary：``visual_verdict`` 应为 ``pass``，``steps.visual_gate.sta
 不能是 ``skipped`` / ``visual_gate_skipped``。只有这类 summary 才能代表
 Word 截图级 visual gate pass。
 
-当 release summary 来自 CI artifact 流水线，且 ``execution_status=pass`` 但
-``visual_gate`` 被跳过时，发布脚本必须要求操作者显式选择 CI artifact publish
-边界：workflow 输入为 ``allow-ci-artifact-publish``，PowerShell 脚本开关为
-``-AllowCiArtifactPublish``。该模式只把 CI build/test/install smoke 与 release
-metadata 审计视为构建产物依据；它不等同于完整本地 Word visual gate，也不能把
-``visual_gate=skipped``、``visual_gate_skipped`` 或 ``pending_manual_review``
-解释成截图级 visual pass。下游 release notes、handoff 和 manifest 仍应保留
-这个视觉证据边界，避免 reviewer 或发布面板误判。
+预检在报告的 ``source_commit`` 中记录运行时的提交。已跟踪文件有改动时该字段留空，
+旧报告缺失此字段时也不能用于新标签。``scripts/hosted_release.py prepare`` 只交接
+清洗后的 Word 证据和说明，草稿目标使用提交 SHA。正式任务验证摘要、四类标准复核、
+扩展任务数及结果，再从同一次托管构建取安装包和图库。详见 :doc:`zh-CN/releases`。
+
+``Release Refresh`` 仅提供预览。即使 CI summary 为 ``execution_status=pass``，
+``visual_gate=skipped``、``visual_gate_skipped`` 或 ``pending_manual_review`` 也不能用于标签发布。
+旧版 PowerShell 脚本的 ``-AllowCiArtifactPublish`` 不属于 Actions 正式发布流程。
 
 
 第一层：视觉 gate

@@ -35,9 +35,9 @@ P0：当前发布与 CI 守护
    * Docs Pages 必须保持绿色。
    * Linux CMake CI、macOS CMake CI、Windows MSVC CI 若失败，先抓日志定位。
    * Windows MSVC CI 仍是最高风险入口，因为它同时覆盖 MSVC、PowerShell、UTF-8 和发布资产预览。
-   * `v1.13.4 <https://github.com/wuxianggujun/FeatherDoc/releases/tag/v1.13.4>`_
-     已于 2026-08-27（UTC）发布，提交为 ``adf23fae6b458c81ef81aebd7fd8910d4211e1cb``。
-   * ``v1.14.0`` 升级到 ABI 1.14，下游需要重新编译。发布前核对 Linux SONAME、
+   * `v1.14.0 <https://github.com/wuxianggujun/FeatherDoc/releases/tag/v1.14.0>`_
+     已于 2026-12-27（UTC）发布，提交为 ``85ad13bb7fab72fcc4ae74b8cee6d834fd088f3e``。
+   * ABI 1.14 需要下游重新编译。后续版本继续核对 Linux SONAME、
      安装包版本、Word 截图和 MSVC 外部工程。macOS 常规检查使用 Intel，手动触发
      时可选择 ``macos-latest`` 复核 ARM64。最新 CI 状态以 ``gh run list --branch dev`` 为准。
    * Issues 已开启，Bug 和功能建议均可从
@@ -350,16 +350,8 @@ P1：Release governance 与发布材料一致性
      进入 release candidate summary，并在 ``ARTIFACT_GUIDE.md``、
      ``REVIEWER_CHECKLIST.md`` 和 ``START_HERE.md`` 输出每个 source 的
      ``action_group_count`` 与 ``source_json``。
-   * GitHub Release refresh / publish workflow artifact 输出已补契约检查，
-     锁定 ``RELEASE_OUTPUT_ROOT``、``publish_github_release.ps1`` 调用、
-     ``release-refresh-output`` / ``release-publish-output`` 以及
-     ``${{ env.RELEASE_OUTPUT_ROOT }}/**`` 上传路径，避免 artifact path 和实际输出根
-     漂移。
-   * GitHub Release refresh / publish workflow 现在会在调用发布脚本前只清理
-     workspace 内的 ``RELEASE_OUTPUT_ROOT``，避免 self-hosted runner 旧
-     ``output/release-assets`` 残留混入本轮 release artifact；递归清理前的边界判断
-     已改为 ``GetRelativePath`` containment contract，避免简单字符串前缀误判相邻
-     workspace 路径。
+   * ``Release Refresh`` 和 ``Release Publish`` 共用 GitHub 托管的 Windows 构建。
+     下一次正式发布按 :doc:`zh-CN/releases` 核对独立 Word 证据、Actions 日志和三个 ZIP 的摘要。
    * ``publish_github_release.ps1`` 的离线 fake gh 回归现在显式覆盖 GitHub Release
      同时返回 ``release_assets_manifest.json`` 的场景，要求 ``upload.remote_assets``
      仍只记录 manifest 中列出的三份正式 ZIP。

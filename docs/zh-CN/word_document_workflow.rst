@@ -5,6 +5,13 @@ Word 文档处理工作流
 完成“生成、填充、检查或批量改写文档”时，先从这里选工作流，再进入具体 API
 页面查看完整签名和返回语义。
 
+可以直接运行 :doc:`报价单示例 <getting_started>`。在 Word 中修改模板的字体和底色，
+保留 11 个书签名。批量填充后检查 ``missing_bookmarks``，再另存为新文件。
+
+.. image:: ../assets/showcase/quotation-template.png
+   :class: quote-preview
+   :alt: 原始模板中客户、数量、金额和日期的书签位置
+
 工作流地图
 ----------
 

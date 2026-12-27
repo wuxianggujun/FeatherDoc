@@ -666,10 +666,6 @@ if ($projectVersion) {
     $publishWorkflowCommand += (' -ReleaseTag "v{0}"' -f $projectVersion)
 }
 $publishWorkflowFinalCommand = $publishWorkflowCommand + " -Publish"
-$refreshWorkflowName = "Release Refresh"
-$refreshWorkflowFile = ".github/workflows/release-refresh.yml"
-$publishWorkflowName = "Release Publish"
-$publishWorkflowFile = ".github/workflows/release-publish.yml"
 $openDocumentTaskCommand = "pwsh -ExecutionPolicy Bypass -File .\scripts\open_latest_word_review_task.ps1"
 $openFixedGridTaskCommand = "pwsh -ExecutionPolicy Bypass -File .\scripts\open_latest_fixed_grid_review_task.ps1 -PrintPrompt"
 $openSectionPageSetupTaskCommand = "pwsh -ExecutionPolicy Bypass -File .\scripts\open_latest_section_page_setup_review_task.ps1 -PrintPrompt"
@@ -987,14 +983,11 @@ if (-not [string]::IsNullOrWhiteSpace($syncExplicitCommand)) {
 [void]$handoffLines.Add($publishWorkflowFinalCommand)
 [void]$handoffLines.Add('```')
 [void]$handoffLines.Add("")
-[void]$handoffLines.Add(('If the validated bundle already exists in a self-hosted Windows runner workspace, you can use GitHub Actions `{0}` (`{1}`) for a one-click asset/note refresh, or `{2}` (`{3}`) for the final public release.' -f $refreshWorkflowName, $refreshWorkflowFile, $publishWorkflowName, $publishWorkflowFile))
-[void]$handoffLines.Add("")
-[void]$handoffLines.Add("### GitHub Web UI: 4-Step Runbook")
-[void]$handoffLines.Add("")
-[void]$handoffLines.Add(('1. Open the repository `Actions` tab and choose `{0}` for a safe refresh, or `{1}` for the final public release.' -f $refreshWorkflowName, $publishWorkflowName))
-[void]$handoffLines.Add('2. Pick the branch that already contains this validated release bundle in the self-hosted runner workspace and click `Run workflow`.')
-[void]$handoffLines.Add('3. No additional form input is required; wait for the job to finish, then inspect the uploaded artifact (`release-refresh-output` or `release-publish-output`) if you need the packaged ZIPs.')
-[void]$handoffLines.Add("4. Check the GitHub Release page. Use the refresh workflow for note/asset updates that should stay private, and the publish workflow only after final local Word signoff is complete.")
+[void]$handoffLines.Add('### Recommended GitHub Actions workflow')
+[void]$handoffLines.Add('')
+foreach ($instruction in Get-HostedReleaseInstructions) {
+    [void]$handoffLines.Add("- $instruction")
+}
 [void]$handoffLines.Add("")
 [void]$handoffLines.Add("## Release Body Seed")
 [void]$handoffLines.Add("")

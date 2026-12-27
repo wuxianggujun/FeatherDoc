@@ -1,5 +1,11 @@
 # Visual Validation Reproduction Guide
 
+The [quotation example](https://wuxianggujun.github.io/FeatherDoc/en/getting_started.html)
+has a separate showcase in `docs/assets/showcase/`. Run `fill_quotation`,
+then open `quotation-template.docx` and `quotation.docx` in Word. Export the
+same page region for both. Compare bookmark values, row heights and the total.
+The merged-cell preview comes from page one of the Word table smoke document.
+
 This note maps the preview images shipped in `docs/assets/readme/` and
 `share/FeatherDoc/visual-validation/` back to the repository-side scripts that
 generated them.

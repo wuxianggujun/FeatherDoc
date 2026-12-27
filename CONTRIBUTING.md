@@ -159,9 +159,11 @@ If your change affects public API, save/open semantics, install layout, package
 variables, or release-facing metadata, mention that explicitly in the pull
 request description.
 
-For the current repository-side release rules, see:
-
-- `docs/release_policy_zh.rst`
+Use [Release Refresh](.github/workflows/release-refresh.yml) to preview the Windows
+build without changing GitHub Releases. For a stable version, follow the
+[release guide](docs/en/releases.rst) or [中文发布指南](docs/zh-CN/releases.rst)
+and [release policy](docs/release_policy_zh.rst). The maintainer reviews Word
+output on the merged commit before pushing the version tag.
 
 ## Coding Expectations
 

@@ -3,12 +3,19 @@ FeatherDoc Documentation
 
 Release v\ |version|
 
-Choose a language entry point for the documentation site. Public guides and API
-references are maintained under the language-local trees so readers can browse
-focused pages instead of old mixed root-level documents.
+Generate a DOCX file, fill a Word template or inspect a document from C++20.
+用 C++20 创建文档、填写 Word 模板或检查现有 DOCX。
+
+Choose a language entry point / 选择文档语言
 
 * :doc:`English documentation <en/index>`
 * :doc:`简体中文文档 <zh-CN/index>`
+
+.. image:: assets/showcase/quotation.png
+   :class: quote-preview
+   :alt: FeatherDoc quotation rendered by Word · 用 Word 渲染的双语报价单
+
+* :doc:`Download and install <en/releases>` · :doc:`下载与安装 <zh-CN/releases>`
 
 .. FDOC_DOCS_ROOT_ENGLISH_DOCUMENTATION_LABEL
 .. FDOC_DOCS_ROOT_ZH_CN_DOCUMENTATION_LABEL

@@ -719,10 +719,6 @@ if ($releaseVersion) {
     $publishWorkflowCommand += (' -ReleaseTag "v{0}"' -f $releaseVersion)
 }
 $publishWorkflowFinalCommand = $publishWorkflowCommand + " -Publish"
-$refreshWorkflowName = "Release Refresh"
-$refreshWorkflowFile = ".github/workflows/release-refresh.yml"
-$publishWorkflowName = "Release Publish"
-$publishWorkflowFile = ".github/workflows/release-publish.yml"
 
 $lines = New-Object 'System.Collections.Generic.List[string]'
 [void]$lines.Add("# Release Reviewer Checklist")
@@ -1105,9 +1101,9 @@ Add-CheckboxLine -Lines $lines -Text ('Sync the audited full release body into t
 Add-CheckboxLine -Lines $lines -Text ('When all gates pass and the GitHub Release is ready to go live, publish it with: `{0}`' -f $publishReleaseCommand)
 Add-CheckboxLine -Lines $lines -Text ('Use the GitHub refresh flow to update ZIP assets plus audited notes without changing draft/public state: `{0}`' -f $publishWorkflowCommand)
 Add-CheckboxLine -Lines $lines -Text ('Use the same wrapper with final publish enabled when the release is ready to go live: `{0}`' -f $publishWorkflowFinalCommand)
-Add-CheckboxLine -Lines $lines -Text ('If a self-hosted Windows runner already carries the validated bundle, use GitHub Actions `{0}` (`{1}`) for ZIP upload plus note sync without publishing.' -f $refreshWorkflowName, $refreshWorkflowFile)
-Add-CheckboxLine -Lines $lines -Text ('Use GitHub Actions `{0}` (`{1}`) only after final local Word signoff when the GitHub Release should go live publicly.' -f $publishWorkflowName, $publishWorkflowFile)
-Add-CheckboxLine -Lines $lines -Text ('For the GitHub web flow, go to `Actions`, choose `{0}` or `{1}`, click `Run workflow`, then inspect `release-refresh-output` / `release-publish-output` and the target GitHub Release page.' -f $refreshWorkflowName, $publishWorkflowName)
+foreach ($instruction in Get-HostedReleaseInstructions) {
+    Add-CheckboxLine -Lines $lines -Text $instruction
+}
 Add-CheckboxLine -Lines $lines -Text ('If the visual verdict changes later, rerun the verdict sync command so the gate summary and release notes stay in sync: `{0}`' -f $syncLatestCommand)
 if (-not [string]::IsNullOrWhiteSpace($syncProjectTemplateSmokeCommand)) {
     Add-CheckboxLine -Lines $lines -Text ('If the project template smoke visual verdict changes later, rerun its sync command so the smoke summary and release notes stay in sync: `{0}`' -f $syncProjectTemplateSmokeCommand)

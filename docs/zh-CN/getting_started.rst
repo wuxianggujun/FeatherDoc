@@ -8,6 +8,30 @@
 从 ``v1.14.0`` 开始，源码包包含 ``samples/quickstart`` 示例。
 从 1.13.x 升级时，请使用 1.14 的头文件和库重新编译应用。
 
+Windows x64 用户可使用 :doc:`预编译 Core 安装包 <releases>` 跳过库的构建。
+以下报价单示例在 v1.14.0 源码包发布后加入。
+
+填写一份报价单
+--------------
+
+.. figure:: ../assets/showcase/quotation.png
+   :alt: 填入 11 个 Word 书签后的中英双语报价单
+   :class: quote-preview
+
+   保存后用 Word 渲染的 DOCX。运行示例本身无需安装 Office。
+
+下方命令还会编译 ``quotation``。``fill_quotation`` 测试读取 CMake 复制的模板，
+生成 ``build/quickstart/quotation.docx``。修改 ``quotation.cpp`` 中的客户信息后重新构建，
+即可预览自己的数据。编辑模板时保留书签名。示例的每项金额和合计均由调用方提供。
+
+.. literalinclude:: ../../samples/quickstart/quotation.cpp
+   :language: cpp
+   :start-at: const auto result
+   :end-before: if (auto error = doc.save_as
+   :dedent: 4
+
+书签缺失的处理方式见 :doc:`api/template_part`，增删行与合并单元格见 :doc:`api/table`。
+
 安装与构建
 ----------
 

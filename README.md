@@ -6,6 +6,8 @@
 
 [Simplified Chinese](README.zh-CN.md) | English
 
+[Download v1.14.0](https://github.com/wuxianggujun/FeatherDoc/releases/tag/v1.14.0) · [Quick start](#quick-start) · [API](https://wuxianggujun.github.io/FeatherDoc/en/api/) · [Release guide](docs/en/releases.rst)
+
 FeatherDoc is a C++20 library for creating, reading, editing, inspecting, and
 rewriting Microsoft Word `.docx` files.
 
@@ -13,6 +15,20 @@ You can process DOCX files without installing Microsoft Word. PDF import and
 export are experimental and disabled by default.
 The default build and installation require no PDF dependencies. For conversion,
 see the [separate FeatherDocPdf project](docs/en/api/pdf_workflow.rst).
+
+### From a Word template to a client quote
+
+Keep the layout in Word. The [C++ example](samples/quickstart/quotation.cpp)
+fills 11 bookmarks in the [editable template](samples/quickstart/quotation-template.docx),
+saves a copy and reopens it to verify the client name. Click either Word rendering to zoom in.
+
+| Template | Filled by FeatherDoc |
+| --- | --- |
+| [![Quotation template with named bookmarks](docs/assets/showcase/quotation-template.png)](docs/assets/showcase/quotation-template.png) | [![Completed bilingual quotation for CNY 12,800](docs/assets/showcase/quotation.png)](docs/assets/showcase/quotation.png) |
+
+The quotation example is on the current branch. The v1.14.0 source archive
+contains the original hello and Qt examples. The Windows x64 ZIP includes the
+Core static library, CLI, headers and CMake package. Rebuild 1.13.x clients for ABI 1.14.
 
 ## Quick start
 
@@ -29,8 +45,9 @@ cmake --build build/quickstart --config Release
 ctest --test-dir build/quickstart -C Release --output-on-failure
 ```
 
-Once `create_and_reopen` passes, open `build/quickstart/hello.docx`. Each run
-overwrites this sample file. The [standalone project](samples/quickstart) calls
+Open `build/quickstart/hello.docx` after `create_and_reopen` passes and
+`build/quickstart/quotation.docx` after `fill_quotation` passes. Reruns replace
+the sample outputs. The [standalone project](samples/quickstart) calls
 `find_package(FeatherDoc CONFIG REQUIRED COMPONENTS Core)` and links
 `FeatherDoc::Core`. For a report with Chinese text and a table, see the
 [Qt 6 example](samples/quickstart/qt_report.cpp) and its
@@ -89,6 +106,7 @@ pwsh -NoProfile -File ./scripts/run_project_template_smoke.ps1 -SkipVisualSmoke
   maintainer explicitly requests a new branch.
 - Release tags should be created only after version, changelog, CI, and release
   checks are aligned.
+- [Release Publish](.github/workflows/release-publish.yml) builds on a GitHub-hosted Windows runner after a version tag is pushed. [Prepare the reviewed Word evidence](docs/en/releases.rst) before tagging.
 
 ## Support / GPT Access
 

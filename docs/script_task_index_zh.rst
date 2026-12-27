@@ -390,7 +390,9 @@ Release governance 与发布材料
   ``project_template_readiness_checklist_entrypoints_release_entry_material_safety_trace``，
   避免入口文档丢失 PDF 浮动表复核字段与 project-template readiness checklist
   交付证据。
-- ``scripts/publish_github_release.ps1``：发布 GitHub release。
+- ``scripts/hosted_release.py prepare`` 把独立 Word 证据与说明交给 GitHub 草稿。
+  加 ``--push-tag`` 触发托管发布。预览和重试步骤见 :doc:`zh-CN/releases`。
+- ``scripts/publish_github_release.ps1`` 保留为本地手动发布入口，不与自动发布并用。
 - ``scripts/sync_github_release_notes.ps1``：同步已审计 GitHub release notes；
   fake gh 回归必须保证 audited release body 全文同步，并保留
   ``business_document_type_summary`` 与 ``corpus_role_summary`` 等

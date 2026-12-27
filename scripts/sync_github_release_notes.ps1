@@ -261,8 +261,15 @@ function Assert-LastCommandSucceeded {
 function Get-ReleaseView {
     param([string]$Tag)
 
-    $releaseViewJson = & gh release view $Tag --json tagName,name,url,isDraft,body
-    Assert-LastCommandSucceeded -Message ("gh release view failed for tag '{0}'." -f $Tag)
+    # gh always returns UTF-8 JSON, including in legacy Windows consoles.
+    $previousEncoding = [Console]::OutputEncoding
+    try {
+        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+        $releaseViewJson = & gh release view $Tag --json tagName,name,url,isDraft,body
+        Assert-LastCommandSucceeded -Message ("gh release view failed for tag '{0}'." -f $Tag)
+    } finally {
+        [Console]::OutputEncoding = $previousEncoding
+    }
 
     return $releaseViewJson | ConvertFrom-Json
 }
@@ -357,7 +364,7 @@ if ($Publish) {
 Assert-LastCommandSucceeded -Message "gh release edit failed."
 
 $releaseViewAfter = Get-ReleaseView -Tag $resolvedReleaseTag
-$expectedBody = Normalize-ReleaseText -Value (Get-Content -Raw -LiteralPath $resolvedBodyPath)
+$expectedBody = Normalize-ReleaseText -Value (Get-Content -Raw -Encoding UTF8 -LiteralPath $resolvedBodyPath)
 $actualBody = Normalize-ReleaseText -Value (Get-OptionalPropertyValue -Object $releaseViewAfter -Name "body")
 if ($expectedBody -ne $actualBody) {
     throw "GitHub release body for '$resolvedReleaseTag' does not match the audited local release body after sync."

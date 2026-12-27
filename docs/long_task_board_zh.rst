@@ -148,9 +148,8 @@ Word 文本和模板编辑问题，将实验性 PDF 拆为独立安装组件。�
    * 状态：``GUARDED``。
    * 目标：确认最新 ``dev`` 的 Linux、Windows、macOS 和 Docs Pages 均绿色。
    * 验收：``gh run list --branch dev`` 无失败；若失败，优先抓日志并修复。
-   * 发布基线：``v1.13.4`` 已于 2026-08-27 发布，提交为
-     ``adf23fae6b458c81ef81aebd7fd8910d4211e1cb``。``v1.14.0`` 打标签前核对
-     Linux、macOS、Windows、Docs Pages 与 sanitizer 检查结果，并完成 Word 视觉验收。
+   * ``v1.14.0`` 已于 2026-12-27 正式发布，提交为
+     ``85ad13bb7fab72fcc4ae74b8cee6d834fd088f3e``。Word 视觉验收覆盖 48 组、157 个场景、503 页。
    * 已修复：上一轮 Windows MSVC 在 ``release_candidate_visual_verdict`` 和
      ``release_candidate_visual_verdict_reports`` 中暴露的 release entry material
      safety 误判已解除。修复点包括让 material-safety helper 在同一 anchor 的
@@ -357,15 +356,9 @@ Word 文本和模板编辑问题，将实验性 PDF 拆为独立安装组件。�
      release path prefix，防止同 host 下其他仓库或路径的资产混入本轮发布证据。
      staged material safety 的路径断言也已兼容 ``<windows-absolute-path>`` 占位和
      repo-relative public display，避免 CMake build dir 位于仓库内时误判安全公开路径。
-     GitHub Release refresh / publish workflow 已补维护契约，固定
-     ``RELEASE_OUTPUT_ROOT``、发布脚本入口、``release-refresh-output`` /
-     ``release-publish-output``，并要求上传路径直接引用
-     ``${{ env.RELEASE_OUTPUT_ROOT }}/**``，避免 artifact path 和实际输出根漂移。
-     refresh / publish workflow 现在会在调用发布脚本前只清理 workspace 内的
-     ``RELEASE_OUTPUT_ROOT``，避免 self-hosted runner 的旧
-     ``output/release-assets`` 残留被重新上传到本轮 release artifact。递归清理前
-     已改用 ``GetRelativePath`` containment contract，拒绝 workspace 根目录、
-     workspace 外路径和相邻目录前缀误判。
+     GitHub 托管 Windows 已承担 SDK 和图库构建。``Release Refresh`` 只生成预览，
+     ``Release Publish`` 从本次构建获取产物并核对草稿中的 Word 证据。下一版本按
+     :doc:`zh-CN/releases` 验证标签触发的首次线上发布。
      release asset manifest 的 material safety 负例已分别覆盖
      ``reviewer_action_reason`` 和 ``reviewer_actions``，不再只依赖
      ``reviewer_action_summary`` 代表整组 reviewer action 字段。最新修复还把
