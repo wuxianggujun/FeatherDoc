@@ -68,77 +68,6 @@ function Assert-NotContainsText {
     }
 }
 
-function Assert-ReleaseOutputRootCleanupContract {
-    param(
-        [Parameter(Mandatory = $true)]
-        [string]$WorkflowText,
-
-        [Parameter(Mandatory = $true)]
-        [string]$WorkflowName
-    )
-
-    foreach ($marker in @(
-            '$workspaceRoot = [System.IO.Path]::GetFullPath((Get-Location).Path)',
-            '$resolvedReleaseOutputRoot = [System.IO.Path]::GetFullPath($env:RELEASE_OUTPUT_ROOT)',
-            'Refusing to clean release output outside the workspace',
-            'Test-Path -LiteralPath $resolvedReleaseOutputRoot',
-            'Remove-Item -LiteralPath $resolvedReleaseOutputRoot -Recurse -Force',
-            'New-Item -ItemType Directory -Path $resolvedReleaseOutputRoot -Force'
-        )) {
-        Assert-ContainsText -Text $WorkflowText -ExpectedText $marker `
-            -Message "$WorkflowName should clean RELEASE_OUTPUT_ROOT inside the workspace before uploading release artifacts. Missing marker '$marker'."
-    }
-
-    foreach ($marker in @(
-            '$releaseOutputRelativePath = [System.IO.Path]::GetRelativePath($workspaceRoot, $resolvedReleaseOutputRoot)',
-            '$parentDirectoryPrefix = ".." + [System.IO.Path]::DirectorySeparatorChar',
-            '$parentAltDirectoryPrefix = ".." + [System.IO.Path]::AltDirectorySeparatorChar',
-            '$releaseOutputOutsideWorkspace = (',
-            '[System.IO.Path]::IsPathRooted($releaseOutputRelativePath)',
-            '$releaseOutputRelativePath -eq ".."',
-            '$releaseOutputRelativePath.StartsWith($parentDirectoryPrefix, [System.StringComparison]::Ordinal)',
-            '$releaseOutputRelativePath.StartsWith($parentAltDirectoryPrefix, [System.StringComparison]::Ordinal)',
-            '$releaseOutputRelativePath -eq "." -or $releaseOutputOutsideWorkspace'
-        )) {
-        Assert-ContainsText -Text $WorkflowText -ExpectedText $marker `
-            -Message "$WorkflowName should use relative-path containment checks before recursive cleanup. Missing marker '$marker'."
-    }
-
-    Assert-NotContainsText -Text $WorkflowText -UnexpectedText 'StartsWith($workspaceRoot, [System.StringComparison]::OrdinalIgnoreCase)' `
-        -Message "$WorkflowName should not rely on string-prefix workspace checks before recursive cleanup."
-}
-
-function Assert-ReleaseOutputArtifactPathContract {
-    param(
-        [Parameter(Mandatory = $true)]
-        [string]$WorkflowText,
-
-        [Parameter(Mandatory = $true)]
-        [string]$WorkflowName,
-
-        [Parameter(Mandatory = $true)]
-        [string]$ArtifactName
-    )
-
-    foreach ($marker in @(
-            "RELEASE_OUTPUT_ROOT: output/release-assets",
-            "name: $ArtifactName",
-            '${{ env.RELEASE_OUTPUT_ROOT }}/**',
-            "if-no-files-found: warn"
-        )) {
-        Assert-ContainsText -Text $WorkflowText -ExpectedText $marker `
-            -Message "$WorkflowName should upload the generated RELEASE_OUTPUT_ROOT artifact. Missing marker '$marker'."
-    }
-
-    foreach ($unexpected in @(
-            "output/release-assets/**",
-            "output/release-assets-ci"
-        )) {
-        Assert-NotContainsText -Text $WorkflowText -UnexpectedText $unexpected `
-            -Message "$WorkflowName should not upload a hard-coded or CI-preview release artifact path '$unexpected'."
-    }
-}
-
 $resolvedRepoRoot = (Resolve-Path -LiteralPath $RepoRoot).Path
 $workflowRelativePaths = @(
     ".github\workflows\docs-pages.yml",
@@ -166,14 +95,13 @@ foreach ($unexpected in @(
 }
 
 foreach ($relativePath in $workflowRelativePaths) {
+    if ($relativePath -eq ".github\workflows\release-refresh.yml") { continue }
     Assert-ContainsText -Text $workflowTexts[$relativePath] -ExpectedText "uses: actions/checkout@v6" `
         -Message "Workflow '$relativePath' should use the Node 24-compatible checkout major."
 }
 
 foreach ($relativePath in $workflowRelativePaths) {
-    if ($relativePath -eq ".github\workflows\release-publish.yml" -or
-        $relativePath -eq ".github\workflows\release-refresh.yml" -or
-        $relativePath -eq ".github\workflows\linux-cmake.yml" -or
+    if ($relativePath -eq ".github\workflows\linux-cmake.yml" -or
         $relativePath -eq ".github\workflows\macos-cmake.yml" -or
         $relativePath -eq ".github\workflows\windows-msvc.yml") {
         Assert-ContainsText -Text $workflowTexts[$relativePath] -ExpectedText "uses: actions/upload-artifact@v7" `
@@ -423,43 +351,24 @@ foreach ($marker in @(
         -Message "Windows workflow should keep the release asset preview upload marker '$marker'."
 }
 
-$releasePublishWorkflow = $workflowTexts[".github\workflows\release-publish.yml"]
-foreach ($marker in @(
-        "allow-ci-artifact-publish:",
-        "Allow publishing a CI artifact bundle when Word visual gate was skipped",
-        "RELEASE_OUTPUT_ROOT: output/release-assets",
-        '$visualGateStatus -in @("skipped", "visual_gate_skipped")',
-        '$visualVerdict -in @("", "visual_gate_skipped", "pending_manual_review")',
-        "Refusing Release Publish because visual_verdict is",
-        "Refusing Release Publish because visual_gate.status is",
-        '"-ExecutionPolicy", "Bypass"',
-        '"-File", ".\scripts\publish_github_release.ps1"',
-        '"-OutputRoot", $env:RELEASE_OUTPUT_ROOT',
-        '"-Publish"',
-        "-AllowCiArtifactPublish",
-        "name: release-publish-output",
-        '${{ env.RELEASE_OUTPUT_ROOT }}/**'
-    )) {
-    Assert-ContainsText -Text $releasePublishWorkflow -ExpectedText $marker `
-        -Message "Release Publish workflow should keep the CI artifact boundary marker '$marker'."
+$publish = $workflowTexts[".github\workflows\release-publish.yml"]
+$refresh = $workflowTexts[".github\workflows\release-refresh.yml"]
+foreach ($workflow in @($publish, $refresh)) {
+    foreach ($marker in @('workflow_dispatch:', 'contents: read', 'uses: ./.github/workflows/windows-msvc.yml')) {
+        Assert-ContainsText $workflow $marker "Missing shared hosted build contract '$marker'."
+    }
+    foreach ($marker in @('self-hosted', 'clean: false', 'allow-ci-artifact-publish', 'AllowCiArtifactPublish')) {
+        Assert-NotContainsText $workflow $marker "Unexpected release bypass or local workspace dependency '$marker'."
+    }
 }
-Assert-ReleaseOutputRootCleanupContract -WorkflowText $releasePublishWorkflow -WorkflowName "Release Publish workflow"
-Assert-ReleaseOutputArtifactPathContract -WorkflowText $releasePublishWorkflow -WorkflowName "Release Publish workflow" -ArtifactName "release-publish-output"
-
-$releaseRefreshWorkflow = $workflowTexts[".github\workflows\release-refresh.yml"]
-foreach ($marker in @(
-        "workflow_dispatch:",
-        "contents: write",
-        "RELEASE_OUTPUT_ROOT: output/release-assets",
-        "-File .\scripts\publish_github_release.ps1",
-        '-OutputRoot $env:RELEASE_OUTPUT_ROOT',
-        "name: release-refresh-output",
-        '${{ env.RELEASE_OUTPUT_ROOT }}/**'
-    )) {
-    Assert-ContainsText -Text $releaseRefreshWorkflow -ExpectedText $marker `
-        -Message "Release Refresh workflow should keep the release output artifact marker '$marker'."
+foreach ($marker in @("tags: ['v*']", 'needs: validate', 'needs: build', "github.ref_type == 'tag'", 'contents: write',
+        'fetch-depth: 0', 'persist-credentials: false', 'hosted_release.py check-ref', 'actions/download-artifact@v8',
+        'name: windows-msvc-release-assets-preview', 'hosted_release.py publish output/build-assets')) {
+    Assert-ContainsText $publish $marker "Missing tag publication contract '$marker'."
 }
-Assert-ReleaseOutputRootCleanupContract -WorkflowText $releaseRefreshWorkflow -WorkflowName "Release Refresh workflow"
-Assert-ReleaseOutputArtifactPathContract -WorkflowText $releaseRefreshWorkflow -WorkflowName "Release Refresh workflow" -ArtifactName "release-refresh-output"
+Assert-NotContainsText $refresh 'contents: write' 'Refresh must never mutate a release.'
+foreach ($marker in @('workflow_call:', 'hosted_release_test.py', 'hosted_release.py check-build')) {
+    Assert-ContainsText $workflowTexts[".github\workflows\windows-msvc.yml"] $marker "Missing hosted build check '$marker'."
+}
 
 Write-Host "GitHub Actions workflow maintenance contract passed."

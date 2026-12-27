@@ -1,5 +1,10 @@
 # Release Artifact Template
 
+For [hosted publication](https://wuxianggujun.github.io/FeatherDoc/en/releases.html),
+identify the reviewed commit, Word review scope and any skipped checks. The tag
+workflow builds the Windows SDK and gallery. Leave the draft private until all
+three assets match their digests.
+
 Use this note when you want one release-facing summary that ties together the
 installed package entry points, the local preflight result, and the visual
 evidence reproduction commands.

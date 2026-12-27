@@ -1,0 +1,47 @@
+body {
+    font-family: system-ui, "Microsoft YaHei", sans-serif;
+    color: #183249;
+}
+
+div.document, div.documentwrapper, div.sphinxsidebar { background: #f2f6f9; }
+div.body {
+    margin: 0 auto;
+    padding: 1.25rem clamp(1rem, 4vw, 3.25rem) 3rem;
+    min-width: 0;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+div.body h1, div.body h2, div.body h3 {
+    color: #122a43;
+    font-family: inherit;
+    line-height: 1.3;
+    letter-spacing: -.02em;
+}
+
+div.body h2 { margin-top: 1.6em; }
+div.body a { color: #086963; text-underline-offset: .2em; }
+div.body a:hover { text-decoration: underline; }
+div.body img { max-width: 100%; height: auto; }
+div.body figure { margin: 1.75rem auto; }
+div.body figcaption { color: #45627c; font-size: .92rem; }
+div.body img.quote-preview {
+    display: block;
+    width: min(100%, 34rem);
+    margin: 1.5rem auto;
+    border: 1px solid #d8e4e9;
+    border-radius: .45rem;
+    box-shadow: 0 .65rem 1.7rem rgba(18, 42, 67, .09);
+    box-sizing: border-box;
+}
+
+div.body pre { overflow-x: auto; line-height: 1.55; }
+div.body table.docutils { max-width: 100%; }
+@media (max-width: 800px) {
+    div.bodywrapper { margin-left: 0; }
+    div.body h1 { font-size: 1.7rem; }
+    div.body table.docutils { display: block; overflow-x: auto; }
+    div.related .featherdoc-language-switch { position: static; padding: .6rem 1rem; }
+    div.related ul { display: flex; flex-wrap: wrap; padding: .5rem 1rem; }
+    div.sphinxsidebar { float: none; width: 100%; margin: 0; clear: both; }
+}

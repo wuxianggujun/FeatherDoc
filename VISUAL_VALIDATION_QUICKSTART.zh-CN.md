@@ -1,5 +1,9 @@
 # 可视化验证快速入口
 
+准备发布时，请在合入主分支的提交上完成截图复核及下方同步步骤，然后按
+[发布指南](https://wuxianggujun.github.io/FeatherDoc/zh-CN/releases.html)提交 Word 证据。
+安装包和图库由托管构建生成。预览任务不能代替截图复核。
+
 如果你现在看到的是安装产物里的 `share/FeatherDoc` 目录，并且想从预览 PNG
 最快跳到本地复现命令，就先看这份文件。
 

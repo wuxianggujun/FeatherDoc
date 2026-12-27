@@ -1,5 +1,8 @@
 # 发布产物说明模板
 
+采用[托管发布](https://wuxianggujun.github.io/FeatherDoc/zh-CN/releases.html)时，写明验收提交、Word
+复核范围和跳过的检查。标签工作流生成 Windows 安装包与图库，三个资产的摘要均通过核对后再公开草稿。
+
 当你需要把安装包入口、本地 preflight 结果，以及可视化证据复现命令整理成一份
 对外发布说明时，就从这份模板开始。
 

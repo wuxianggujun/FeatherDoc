@@ -20,6 +20,9 @@ Root directory under which versioned release assets are written.
 Optional explicit version override. Defaults to the version embedded in the
 summary or CMakeLists.txt.
 
+.PARAMETER EvidenceOnly
+Stage and audit Word evidence for a draft. Leave SDK and gallery packaging to Actions.
+
 .PARAMETER InstallPrefix
 Optional explicit install-prefix override. Defaults to
 summary.steps.install_smoke.install_prefix.
@@ -54,12 +57,16 @@ param(
     [string]$InstallPrefix = "",
     [string]$ReadmeAssetsDir = "",
     [string]$UploadReleaseTag = "",
+    [switch]$EvidenceOnly,
     [switch]$AllowIncomplete,
     [switch]$KeepStaging
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+if ($EvidenceOnly -and ($AllowIncomplete -or $UploadReleaseTag)) {
+    throw "EvidenceOnly requires complete evidence and cannot publish assets."
+}
 $PSDefaultParameterValues["Get-Content:Encoding"] = "utf8"
 $PSDefaultParameterValues["Set-Content:Encoding"] = "utf8"
 
@@ -165,25 +172,27 @@ if (-not $AllowIncomplete) {
     }
 }
 
-$installSmoke = Get-OptionalPropertyObject -Object (Get-OptionalPropertyObject -Object $summary -Name "steps") -Name "install_smoke"
-$resolvedInstallPrefix = if (-not [string]::IsNullOrWhiteSpace($InstallPrefix)) {
-    Resolve-FullPath -RepoRoot $repoRoot -InputPath $InstallPrefix
-} else {
-    Resolve-FullPath -RepoRoot $repoRoot -InputPath (Get-OptionalPropertyValue -Object $installSmoke -Name "install_prefix")
-}
-Assert-PathExists -Path $resolvedInstallPrefix -Label "install prefix"
-
-$resolvedReadmeAssetsDir = if (-not [string]::IsNullOrWhiteSpace($ReadmeAssetsDir)) {
-    Resolve-FullPath -RepoRoot $repoRoot -InputPath $ReadmeAssetsDir
-} else {
-    $summaryReadmeAssetsDir = Get-OptionalPropertyValue -Object (Get-OptionalPropertyObject -Object $summary -Name "readme_gallery") -Name "assets_dir"
-    if (-not [string]::IsNullOrWhiteSpace($summaryReadmeAssetsDir)) {
-        Resolve-FullPath -RepoRoot $repoRoot -InputPath $summaryReadmeAssetsDir
+if (-not $EvidenceOnly) {
+    $installSmoke = Get-OptionalPropertyObject -Object (Get-OptionalPropertyObject -Object $summary -Name "steps") -Name "install_smoke"
+    $resolvedInstallPrefix = if (-not [string]::IsNullOrWhiteSpace($InstallPrefix)) {
+        Resolve-FullPath -RepoRoot $repoRoot -InputPath $InstallPrefix
     } else {
-        Join-Path $repoRoot "docs\assets\readme"
+        Resolve-FullPath -RepoRoot $repoRoot -InputPath (Get-OptionalPropertyValue -Object $installSmoke -Name "install_prefix")
     }
+    Assert-PathExists -Path $resolvedInstallPrefix -Label "install prefix"
+
+    $resolvedReadmeAssetsDir = if (-not [string]::IsNullOrWhiteSpace($ReadmeAssetsDir)) {
+        Resolve-FullPath -RepoRoot $repoRoot -InputPath $ReadmeAssetsDir
+    } else {
+        $summaryReadmeAssetsDir = Get-OptionalPropertyValue -Object (Get-OptionalPropertyObject -Object $summary -Name "readme_gallery") -Name "assets_dir"
+        if (-not [string]::IsNullOrWhiteSpace($summaryReadmeAssetsDir)) {
+            Resolve-FullPath -RepoRoot $repoRoot -InputPath $summaryReadmeAssetsDir
+        } else {
+            Join-Path $repoRoot "docs\assets\readme"
+        }
+    }
+    Assert-PathExists -Path $resolvedReadmeAssetsDir -Label "README gallery asset directory"
 }
-Assert-PathExists -Path $resolvedReadmeAssetsDir -Label "README gallery asset directory"
 
 $reportDir = Split-Path -Parent $resolvedSummaryPath
 $startHerePath = Get-OptionalPropertyValue -Object $summary -Name "start_here"
@@ -223,10 +232,6 @@ if (-not $hasVisualGateEvidence) {
 
 $versionOutputDir = Join-Path $resolvedOutputRoot ("v{0}" -f $releaseVersion)
 $stagingRoot = Join-Path $versionOutputDir "staging"
-$installLeaf = (Get-Item -LiteralPath $resolvedInstallPrefix).Name
-$stageInstallRoot = Join-Path $stagingRoot $installLeaf
-$stageInstallGalleryDir = Join-Path $stageInstallRoot "share\FeatherDoc\visual-validation"
-$stageGalleryRoot = Join-Path $stagingRoot "visual-validation"
 $stageReleaseCandidateRoot = Join-Path $stagingRoot "release-candidate-checks"
 $stageWordVisualRoot = Join-Path $stagingRoot "word-visual-release-gate"
 $stagePdfVisualRoot = Join-Path $stagingRoot "pdf-visual-release-gate"
@@ -235,19 +240,25 @@ Write-Step "Preparing staging directory"
 New-Item -ItemType Directory -Path $versionOutputDir -Force | Out-Null
 New-CleanDirectory -Path $stagingRoot
 
-Write-Step "Staging install prefix"
-Copy-PathTree -Source $resolvedInstallPrefix -Destination $stageInstallRoot
-Assert-CoreInstallTree -Root $stageInstallRoot
-New-Item -ItemType Directory -Path $stageInstallGalleryDir -Force | Out-Null
-New-Item -ItemType Directory -Path $stageGalleryRoot -Force | Out-Null
+if (-not $EvidenceOnly) {
+    $installLeaf = (Get-Item -LiteralPath $resolvedInstallPrefix).Name
+    $stageInstallRoot = Join-Path $stagingRoot $installLeaf
+    $stageInstallGalleryDir = Join-Path $stageInstallRoot "share\FeatherDoc\visual-validation"
+    $stageGalleryRoot = Join-Path $stagingRoot "visual-validation"
+    Write-Step "Staging install prefix"
+    Copy-PathTree -Source $resolvedInstallPrefix -Destination $stageInstallRoot
+    Assert-CoreInstallTree -Root $stageInstallRoot
+    New-Item -ItemType Directory -Path $stageInstallGalleryDir -Force | Out-Null
+    New-Item -ItemType Directory -Path $stageGalleryRoot -Force | Out-Null
 
-foreach ($fileName in Get-GalleryFileNames) {
-    $resolvedSource = Resolve-GallerySourceFile `
-        -ReadmeAssetsDir $resolvedReadmeAssetsDir `
-        -InstallPrefix $resolvedInstallPrefix `
-        -FileName $fileName
-    Copy-FileToPath -Source $resolvedSource -Destination (Join-Path $stageInstallGalleryDir $fileName)
-    Copy-FileToPath -Source $resolvedSource -Destination (Join-Path $stageGalleryRoot $fileName)
+    foreach ($fileName in Get-GalleryFileNames) {
+        $resolvedSource = Resolve-GallerySourceFile `
+            -ReadmeAssetsDir $resolvedReadmeAssetsDir `
+            -InstallPrefix $resolvedInstallPrefix `
+            -FileName $fileName
+        Copy-FileToPath -Source $resolvedSource -Destination (Join-Path $stageInstallGalleryDir $fileName)
+        Copy-FileToPath -Source $resolvedSource -Destination (Join-Path $stageGalleryRoot $fileName)
+    }
 }
 
 Write-Step "Staging release evidence bundle"
@@ -281,11 +292,10 @@ if ($hasVisualGateEvidence) {
     throw "Visual gate evidence is unavailable for packaging."
 }
 
-$releaseMaterialRoots = @(
-    $stageInstallRoot,
-    $stageReleaseCandidateRoot,
-    $stageWordVisualRoot
-)
+$releaseMaterialRoots = @($stageReleaseCandidateRoot, $stageWordVisualRoot)
+if (-not $EvidenceOnly) {
+    $releaseMaterialRoots += $stageInstallRoot
+}
 
 if ($hasPdfVisualGateEvidence) {
     Copy-PathTree -Source $resolvedPdfVisualGateRoot -Destination $stagePdfVisualRoot
@@ -296,7 +306,10 @@ Write-Step "Sanitizing staged release materials"
 Sanitize-StagedReleaseMaterials -RepoRoot $repoRoot -RootPaths $releaseMaterialRoots
 
 Write-Step "Checking staged bundled font policy"
-Assert-NoBundledReleaseFontFiles -RootPaths @($releaseMaterialRoots + @($stageGalleryRoot))
+Assert-NoBundledReleaseFontFiles -RootPaths $releaseMaterialRoots
+if (-not $EvidenceOnly) {
+    Assert-NoBundledReleaseFontFiles -RootPaths @($stageGalleryRoot)
+}
 
 if ($runStrictReleaseMaterialAudit) {
     Write-Step "Checking staged project-template checklist handoff evidence"
@@ -346,13 +359,20 @@ $galleryZipPath = Join-Path $versionOutputDir ("FeatherDoc-v{0}-visual-validatio
 $evidenceZipPath = Join-Path $versionOutputDir ("FeatherDoc-v{0}-release-evidence.zip" -f $releaseVersion)
 
 Write-Step "Creating ZIP archives"
-New-ZipArchive -SourcePaths @($stageInstallRoot) -ZipPath $installZipPath
-New-ZipArchive -SourcePaths @($stageGalleryRoot) -ZipPath $galleryZipPath
 $releaseEvidenceZipSources = @($stageReleaseCandidateRoot, $stageWordVisualRoot)
 if ($hasPdfVisualGateEvidence) {
     $releaseEvidenceZipSources += $stagePdfVisualRoot
 }
 New-ZipArchive -SourcePaths $releaseEvidenceZipSources -ZipPath $evidenceZipPath
+if ($EvidenceOnly) {
+    if (-not $KeepStaging) {
+        Remove-Item -LiteralPath $stagingRoot -Recurse -Force
+    }
+    Write-Host "Word evidence ZIP: $evidenceZipPath"
+    return
+}
+New-ZipArchive -SourcePaths @($stageInstallRoot) -ZipPath $installZipPath
+New-ZipArchive -SourcePaths @($stageGalleryRoot) -ZipPath $galleryZipPath
 
 $releaseView = $null
 if (-not [string]::IsNullOrWhiteSpace($UploadReleaseTag)) {

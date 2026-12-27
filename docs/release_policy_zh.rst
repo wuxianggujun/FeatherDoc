@@ -281,18 +281,18 @@ GitHub Actions 的 ``windows-msvc.yml`` 现在也会上传一个
 Release Publish 发布边界
 ------------------------
 
-``Release Publish``（``.github/workflows/release-publish.yml``）默认只接受完整
-本地 Word visual release gate 的 ``visual_verdict=pass``，并要求
-``steps.visual_gate.status`` 不能是 ``skipped`` / ``visual_gate_skipped``。
-这意味着正式公开发布前，必须先在本地 Windows + Microsoft Word 环境跑完整
-release candidate preflight，并把截图级 review verdict 回写到 release summary。
+执行命令见 :doc:`zh-CN/releases`。从合并后的 ``master`` 运行 Word 预检，逐项复核截图并同步结论。
+``scripts/hosted_release.py prepare`` 使用 ``-EvidenceOnly`` 生成脱敏验收包，向草稿上传证据和发布说明。
+``--push-tag`` 只在草稿核对通过后推送对应版本标签。已发布标签保持原样。
 
-如果本次只是发布 CI artifact 产物，而不是声明截图级 Word visual gate 已通过，
-必须显式开启 workflow 输入 ``allow-ci-artifact-publish``，或在脚本入口传入
-``-AllowCiArtifactPublish``。该模式只承认 CI build/test/install smoke 和
-release metadata 审计作为构建产物依据；它不会把 ``visual_gate=skipped``
-提升为 Word 截图级 visual gate pass，release notes / handoff 也必须继续保留
-skipped 或 pending boundary。
+``Release Publish``（``.github/workflows/release-publish.yml``）由版本标签触发，
+要求标签与 CMake 版本相同、提交在 ``master`` 历史中，且草稿、验收报告和标签指向同一提交。
+必须满足 ``visual_verdict=pass`` 和 ``steps.visual_gate.status=completed``，所有标准和扩展场景
+均复核通过，无发布阻塞项。GitHub 托管 Windows 运行构建、测试及安装消费验证后生成 SDK 和图库。
+发布前重新检查各包摘要，已公开的版本不会被工作流覆写。
+
+``Release Refresh`` 只生成预览。旧版 PowerShell 的 ``-AllowCiArtifactPublish`` 不能用于标签发布。
+``visual_gate=skipped`` 只代表构建预览，不能替代 Word 验收。
 
 Release metadata 管线参考
 -------------------------
@@ -328,7 +328,7 @@ CHANGELOG 维护建议
 2. 再核对 ``CMakeLists.txt`` 里的版本号与发布说明是否一致。
 3. 完成 MSVC 构建、测试、样例、安装后外部消费 smoke。
 4. 跑一次本地 release candidate checks，至少覆盖 Word visual release gate。
-5. 最后再打 tag，并基于 ``CHANGELOG.md`` 生成 release 说明。
+5. 基于 ``CHANGELOG.md`` 准备说明，在审核草稿后推送标签并检查 Actions 的正式发布结果。
 
 
 建议的发布定位

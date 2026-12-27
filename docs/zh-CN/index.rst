@@ -9,6 +9,14 @@ FeatherDoc 是一个 C++20 ``.docx`` 文档库，用于创建、读取、编辑�
 第一次使用时，先运行 :doc:`快速开始 <getting_started>` 中的独立 CMake 项目。
 它会写出并重开 DOCX，也提供可选的 Qt 6 中文报表示例。
 
+.. image:: ../assets/showcase/quotation.png
+   :class: quote-preview
+   :alt: 用 Word 书签模板生成的双语报价单
+   :target: getting_started.html
+
+点击图片查看报价单示例，或 :doc:`安装 Windows x64 预编译包 <releases>`。
+生成 DOCX 无需安装 Word，复现图中的渲染效果才需要 Word。
+
 语言
 ----
 
@@ -35,3 +43,4 @@ FeatherDoc 是一个 C++20 ``.docx`` 文档库，用于创建、读取、编辑�
 
    getting_started
    word_document_workflow
+   releases

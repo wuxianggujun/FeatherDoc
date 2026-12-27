@@ -8,6 +8,15 @@ performance.
 
 ## [Unreleased]
 
+### Added
+
+- A bilingual quotation template, a C++ bookmark-filling example and Word renderings in both documentation languages.
+- Hosted Windows release builds on version tags, with commit-bound Word evidence, asset digest checks and a read-only preview workflow.
+
+### Fixed
+
+- Read GitHub CLI release notes as UTF-8 when verifying non-ASCII text on Windows.
+
 ## [1.14.0] - 2026-12-27
 
 ### Changed

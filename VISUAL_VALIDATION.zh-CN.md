@@ -1,5 +1,9 @@
 # 可视化验证复现指南
 
+[报价单示例](https://wuxianggujun.github.io/FeatherDoc/zh-CN/getting_started.html)的展示图单独放在
+`docs/assets/showcase/`。运行 `fill_quotation` 后，用 Word 打开 `quotation-template.docx` 和
+`quotation.docx`，按相同范围导出第一页，检查书签值、行高和合计。合并单元格预览来自 Word 表格测试文档第一页。
+
 这份说明把仓库 `docs/assets/readme/` 和安装产物
 `share/FeatherDoc/visual-validation/` 里的预览图，映射回生成它们的仓库脚本。
 

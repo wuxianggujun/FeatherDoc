@@ -6,6 +6,11 @@ Table、TableRow 和 TableCell
 ``featherdoc::TableCell`` 用于编辑单元格内容、宽度、合并状态、边框、
 底色、边距和内部段落。
 
+.. figure:: ../../assets/showcase/merged-cells.png
+   :alt: Word 表格的合并表头、跨行标签、底色和中英文混排
+
+   表格测试样例在 Word 中的实际效果。左侧单元格跨两行，右侧各单元格保留独立的边框、底色和换行。
+
 索引、单位和返回语义
 --------------------
 

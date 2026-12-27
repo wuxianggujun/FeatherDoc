@@ -480,8 +480,10 @@ Assert-Contains -Path $guidePath -ExpectedText 'Release Refresh' -Label 'ARTIFAC
 Assert-Contains -Path $checklistPath -ExpectedText 'Release Publish' -Label 'REVIEWER_CHECKLIST.md'
 Assert-Contains -Path $guidePath -ExpectedText 'Run workflow' -Label 'ARTIFACT_GUIDE.md'
 Assert-Contains -Path $startHerePath -ExpectedText 'Actions' -Label 'START_HERE.md'
-Assert-Contains -Path $checklistPath -ExpectedText 'release-refresh-output' -Label 'REVIEWER_CHECKLIST.md'
-Assert-Contains -Path $checklistPath -ExpectedText 'release-publish-output' -Label 'REVIEWER_CHECKLIST.md'
+foreach ($entry in @($checklistPath, $guidePath, $startHerePath)) {
+    Assert-Contains -Path $entry -ExpectedText 'windows-msvc-release-assets-preview' -Label $entry
+    Assert-Contains -Path $entry -ExpectedText 'hosted_release.py prepare' -Label $entry
+}
 $manifestSignoffRequiredFields = @(
     'status',
     'release_ready',

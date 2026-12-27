@@ -6,12 +6,24 @@
 
 [English](README.md) | 简体中文
 
+[下载 v1.14.0](https://github.com/wuxianggujun/FeatherDoc/releases/tag/v1.14.0) · [快速开始](#快速开始) · [API 参考](https://wuxianggujun.github.io/FeatherDoc/zh-CN/api/) · [发布指南](docs/zh-CN/releases.rst)
+
 FeatherDoc 是一个 C++20 `.docx` 文档库，用于创建、读取、编辑、检查和重写
 Microsoft Word 文档。
 
 处理 DOCX 无需安装 Microsoft Word。PDF 导入和导出仍是实验功能，默认关闭。
 默认构建和安装只提供 Word 功能，无需 PDF 依赖。需要转换时，见
 [独立的 FeatherDocPdf 子工程](BUILDING_PDF.md)。
+
+### 把 Word 模板填成客户报价单
+
+在 Word 里设计版式，用 [C++ 示例](samples/quickstart/quotation.cpp) 填写[可编辑模板](samples/quickstart/quotation-template.docx)中的 11 个书签。程序另存报价单，再重开核对中文客户名。点击下方 Word 实际渲染图可放大查看。
+
+| 填充前的书签模板 | FeatherDoc 填充后 |
+| --- | --- |
+| [![含客户、日期和金额书签的报价单模板](docs/assets/showcase/quotation-template.png)](docs/assets/showcase/quotation-template.png) | [![已填写客户、明细和合计 12,800 元的中英双语报价单](docs/assets/showcase/quotation.png)](docs/assets/showcase/quotation.png) |
+
+报价单示例在当前分支。v1.14.0 源码包提供基础示例和 Qt 示例。Windows x64 安装包包含 Core 静态库、CLI、头文件和 CMake 配置。从 1.13.x 升级时，请按 ABI 1.14 重新编译下游应用。
 
 ## 快速开始
 
@@ -29,7 +41,8 @@ ctest --test-dir build/quickstart -C Release --output-on-failure
 ```
 
 看到 `create_and_reopen` 通过后，打开 `build/quickstart/hello.docx`。
-重复运行会覆盖这个示例文件。[独立项目](samples/quickstart) 通过
+`fill_quotation` 通过后，打开 `build/quickstart/quotation.docx`。重复运行会覆盖这两个输出文件。
+[独立项目](samples/quickstart) 通过
 `find_package(FeatherDoc CONFIG REQUIRED COMPONENTS Core)` 引入安装包，
 链接 `FeatherDoc::Core`。需要从 Qt 导出中文报表时，见
 [Qt 6 示例](samples/quickstart/qt_report.cpp) 和[构建说明](docs/zh-CN/getting_started.rst)。
@@ -81,6 +94,7 @@ pwsh -NoProfile -File ./scripts/run_project_template_smoke.ps1 -SkipVisualSmoke
 - Codex / 本地自动化默认直接在当前 `dev` 分支推进；除非维护者明确要求，
   不要主动创建 `codex/*` 或其它任务分支。
 - 只有版本号、CHANGELOG、CI 和 release checks 对齐后，才创建正式 release tag。
+- 先[提交 Word 验收材料](docs/zh-CN/releases.rst)，再推送版本标签。[Release Publish](.github/workflows/release-publish.yml) 在 GitHub 托管的 Windows 上构建、测试、打包并发布。
 
 ## GPT 推广链接
 

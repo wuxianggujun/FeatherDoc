@@ -6,6 +6,14 @@ fill, inspect, and rewrite Microsoft Word ``.docx`` files. Use it when you know
 the document workflow you want, then jump to the focused API pages for exact
 method signatures.
 
+For a working template, run the :doc:`quotation example <getting_started>`.
+Designers can change fonts and shading in Word. Keep the eleven bookmark names
+stable and check ``missing_bookmarks`` before saving to a new file.
+
+.. image:: ../assets/showcase/quotation-template.png
+   :class: quote-preview
+   :alt: Named client, quantity, price and date fields in the original template
+
 Workflow Map
 ------------
 

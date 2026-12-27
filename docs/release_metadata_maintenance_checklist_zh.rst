@@ -109,6 +109,8 @@ release 流水线的详细设计文档；详细字段流向请先阅读
   ``release_entry_project_template_readiness_checklist_trace`` 和
   ``project_template_readiness_checklist_entrypoints_release_entry_material_safety_trace``
   没有从 manifest 或发布入口材料中丢失。
+- 修改标签发布时运行 ``python -B test/hosted_release_test.py`` 和 ``github_actions_workflow_maintenance``，
+  通过 ``Release Refresh`` 核对只读预览。确认缺少审查结论、版本或提交不匹配时会阻止公开发布。
 - 涉及打包链路时，同时覆盖 ``package_release_assets.ps1``、
   ``package_release_assets_safety_test.ps1``、
   ``package_release_assets_allow_incomplete_test.ps1`` 和

@@ -1,5 +1,9 @@
 # Visual Validation Quickstart
 
+For a tag release, start from the merged commit. Finish the screenshot review
+and sync below before [staging Word evidence](https://wuxianggujun.github.io/FeatherDoc/en/releases.html).
+The hosted build creates the SDK and gallery. The preview workflow cannot approve screenshots.
+
 Start here when you are browsing an installed `share/FeatherDoc` tree and want
 the shortest path from the shipped preview PNGs to the local reproduction
 commands.

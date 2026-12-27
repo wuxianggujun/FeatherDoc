@@ -10,6 +10,10 @@ on:
       - dev
       - master
   workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   build-test-samples:
@@ -208,6 +212,15 @@ jobs:
           -Generator "Ninja"
           -Config Release
 
+      - name: Run standalone DOCX and quotation examples against the installed SDK
+        shell: pwsh
+        run: |
+          cmake -S samples/quickstart -B build-quickstart -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$PWD/build-msvc-install"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build-quickstart
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build-quickstart --output-on-failure
+
       - name: Check committed template schema baselines
         shell: pwsh
         run: |
@@ -255,6 +268,13 @@ jobs:
           -SummaryJson .\output\release-candidate-checks-ci\report\summary.json
           -OutputRoot .\output\release-assets-ci
           -AllowIncomplete
+
+      - name: Check hosted release packages and publication rules
+        shell: pwsh
+        run: |
+          python -B test/hosted_release_test.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B scripts/hosted_release.py check-build output/release-assets-ci
 
       - name: Upload generated sample documents
         if: always()
