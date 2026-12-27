@@ -68,7 +68,21 @@ function Initialize-ImagePixelProbe {
         return
     }
 
-    Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+    # Bitmap lives in System.Drawing.Common on PowerShell 7 and System.Drawing on 5.1.
+    $drawingReferences = @('System.Drawing')
+    if ($PSVersionTable.PSEdition -eq 'Core') {
+        # Recent .NET versions also expose Windows interfaces on Image and Graphics.
+        $drawingReferences = foreach ($type in @([System.Drawing.Bitmap], [System.Drawing.Rectangle], [System.Drawing.Graphics])) {
+            $type.Assembly.Location
+            foreach ($interface in $type.GetInterfaces()) {
+                if ($interface.Assembly.GetName().Name -like 'System.Private.Windows.*') {
+                    $interface.Assembly.Location
+                }
+            }
+        }
+        $drawingReferences = @($drawingReferences | Select-Object -Unique)
+    }
+    Add-Type -ReferencedAssemblies $drawingReferences -TypeDefinition @'
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
