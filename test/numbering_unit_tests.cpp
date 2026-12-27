@@ -92,6 +92,30 @@ TEST_CASE("set_paragraph_list creates numbering parts and preserves them across 
     fs::remove(target);
 }
 
+TEST_CASE("mixed list definitions precede instances in Word numbering XML") {
+    const auto target = std::filesystem::current_path() / "mixed_list_order.docx";
+    std::filesystem::remove(target);
+    featherdoc::Document doc(target);
+    REQUIRE_FALSE(doc.create_empty());
+    auto first = doc.paragraphs();
+    REQUIRE(doc.set_paragraph_list(first, featherdoc::list_kind::decimal));
+    auto second = first.insert_paragraph_after("Second");
+    REQUIRE(doc.set_paragraph_list(second, featherdoc::list_kind::decimal));
+    auto bullet = second.insert_paragraph_after("Bullet");
+    REQUIRE(doc.set_paragraph_list(bullet, featherdoc::list_kind::bullet));
+    auto custom = featherdoc::numbering_definition{};
+    custom.name = "LegalOutline";
+    custom.levels = {{featherdoc::list_kind::decimal, 3U, 0U, "(%1)"}};
+    REQUIRE(doc.ensure_numbering_definition(custom).has_value());
+    REQUIRE_FALSE(doc.save());
+
+    const auto xml = read_test_docx_entry(target, "word/numbering.xml");
+    REQUIRE_EQ(count_substring_occurrences(xml, "<w:abstractNum "), 3);
+    REQUIRE_NE(xml.find("<w:num "), std::string::npos);
+    CHECK_LT(xml.rfind("</w:abstractNum>"), xml.find("<w:num "));
+    std::filesystem::remove(target);
+}
+
 TEST_CASE("numbering mutations save back to a non-default relationship target") {
     namespace fs = std::filesystem;
 
@@ -130,6 +154,7 @@ TEST_CASE("numbering mutations save back to a non-default relationship target") 
     const std::string numbering_xml =
         R"(<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:numIdMacAtCleanup w:val="0"/>
 </w:numbering>
 )";
 
@@ -173,6 +198,9 @@ TEST_CASE("numbering mutations save back to a non-default relationship target") 
              std::string::npos);
     CHECK_NE(saved_numbering_xml.find("<w:abstractNum"), std::string::npos);
     CHECK_NE(saved_numbering_xml.find("<w:num "), std::string::npos);
+    REQUIRE_NE(saved_numbering_xml.find("<w:numIdMacAtCleanup"), std::string::npos);
+    CHECK_LT(saved_numbering_xml.find("</w:num>"),
+             saved_numbering_xml.find("<w:numIdMacAtCleanup"));
 
     const auto saved_document_xml =
         read_test_docx_entry(target, test_document_xml_entry);

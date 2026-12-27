@@ -123,7 +123,8 @@ Write-SparseTestPng -Path $sparsePageImage
     } | ConvertTo-Json -Depth 12) | Set-Content -LiteralPath $reviewResult -Encoding UTF8
 
 $scriptPath = Join-Path $resolvedRepoRoot "scripts\record_word_visual_review_result.ps1"
-$output = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $scriptPath `
+$shell = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh' } else { 'powershell' }
+$output = @(& $shell -NoProfile -ExecutionPolicy Bypass -File $scriptPath `
         -ReviewResultJson $reviewResult `
         -Verdict pass `
         -Reviewer "test-reviewer" `
@@ -170,7 +171,7 @@ $blankEvidenceOutput = @()
 $blankEvidenceExitCode = 0
 try {
     $ErrorActionPreference = "Continue"
-    $blankEvidenceOutput = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $scriptPath `
+    $blankEvidenceOutput = @(& $shell -NoProfile -ExecutionPolicy Bypass -File $scriptPath `
             -ReviewResultJson $reviewResult `
             -Verdict pass `
             -Reviewer "test-reviewer" `
@@ -221,7 +222,7 @@ Write-TestPng -Path $preparedPageImage
     } | ConvertTo-Json -Depth 12) | Set-Content `
     -LiteralPath (Join-Path $preparedTaskDir "task_manifest.json") -Encoding UTF8
 
-$preparedOutput = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $scriptPath `
+$preparedOutput = @(& $shell -NoProfile -ExecutionPolicy Bypass -File $scriptPath `
         -ReviewResultJson $preparedReviewResult `
         -Verdict pass `
         -Reviewer "test-reviewer" `

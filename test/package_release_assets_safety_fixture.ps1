@@ -102,6 +102,10 @@ $projectTemplateChecklistPackagedAuditEvidenceLine = "Project-template readiness
 Set-Content -LiteralPath $startHerePath -Encoding UTF8 -Value @"
 # START_HERE
 
+- Smoke review method: operator_supplied
+- Smoke review note: internal observation
+- private second line
+- Smoke review result: review_result.json
 - Evidence root: $resolvedRepoRoot\output\release-candidate-checks\report
 - Content-control provenance: input_docx=samples/invoice.docx input_docx_display=.\samples\invoice.docx template_name=invoice-template schema_target=invoice target_mode=resolved-section-targets
 - Content-control repair: content_control_data_binding.bound_placeholder action=sync_or_fill_bound_content_control source_schema=featherdoc.content_control_data_binding_governance_report.v1 source_json_display=.\output\release-candidate-checks\report\content_control_data_binding_governance_summary.json repair_strategy=sync_bound_content_control repair_hint=Rerun Custom XML sync or explicitly fill the bound content control before release. command_template=featherdoc_cli sync-content-controls-from-custom-xml <input.docx> --output <synced.docx> --json repair_action_classes=release_blocking,auto_repair_candidate,manual_confirmation_required
@@ -358,6 +362,7 @@ $gateSummary = [ordered]@{
     execution_status = "pass"
     visual_verdict = "pass"
     smoke = [ordered]@{
+        review_note = "internal observation"
         evidence_dir = $smokeEvidenceDir
         review_verdict = "pass"
         review_status = "reviewed"
@@ -825,6 +830,7 @@ $summary = [ordered]@{
             consumer_document = (Join-Path $resolvedWorkingDir "build-msvc-install-consumer\featherdoc-install-smoke.docx")
         }
         visual_gate = [ordered]@{
+            smoke_review_note = "internal observation"
             status = "completed"
             summary_json = $gateSummaryPath
             final_review = $gateFinalReviewPath

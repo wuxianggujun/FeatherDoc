@@ -287,6 +287,21 @@ auto plan_numbering_catalog_import(pugi::xml_node numbering_root,
             numbering_catalog_exhausted_identifier_kind::none, std::move(plan)};
 }
 
+// CT_Numbering requires all abstract definitions before the instances. Word
+// can otherwise render an earlier decimal list using a later bullet definition.
+auto insert_numbering_child(pugi::xml_node root, const char *name)
+    -> pugi::xml_node {
+    auto anchor = std::string_view{name} == "w:abstractNum"
+                      ? root.child("w:num")
+                      : pugi::xml_node{};
+    if (!anchor) {
+        anchor = root.child("w:numIdMacAtCleanup");
+    }
+    return anchor ? featherdoc::detail::checked_insert_xml_element_before(
+                        root, name, anchor)
+                  : featherdoc::detail::checked_append_xml_element(root, name);
+}
+
 auto ensure_managed_abstract_numbering(
     pugi::xml_node numbering_root, featherdoc::list_kind kind,
     std::optional<std::uint32_t> reserved_abstract_num_id = std::nullopt)
@@ -305,8 +320,7 @@ auto ensure_managed_abstract_numbering(
             }
             abstract_num_id = *reservation.identifier;
         }
-        abstract_num = featherdoc::detail::checked_append_xml_element(
-            numbering_root, "w:abstractNum");
+        abstract_num = insert_numbering_child(numbering_root, "w:abstractNum");
         if (abstract_num == pugi::xml_node{}) {
             return {numbering_mutation_status::allocation_failed, std::nullopt};
         }
@@ -364,8 +378,7 @@ auto ensure_custom_abstract_numbering(
             }
             abstract_num_id = *reservation.identifier;
         }
-        abstract_num = featherdoc::detail::checked_append_xml_element(
-            numbering_root, "w:abstractNum");
+        abstract_num = insert_numbering_child(numbering_root, "w:abstractNum");
         if (abstract_num == pugi::xml_node{}) {
             return {numbering_mutation_status::allocation_failed, std::nullopt};
         }
@@ -442,8 +455,7 @@ auto append_numbering_instance_for_abstract(
         }
         num_id = *reservation.identifier;
     }
-    auto numbering_instance =
-        featherdoc::detail::checked_append_xml_element(numbering_root, "w:num");
+    auto numbering_instance = insert_numbering_child(numbering_root, "w:num");
     if (numbering_instance == pugi::xml_node{}) {
         return {numbering_mutation_status::allocation_failed, std::nullopt};
     }
@@ -542,8 +554,7 @@ auto append_numbering_instance_for_abstract(
         }
         num_id = *reservation.identifier;
     }
-    auto numbering_instance =
-        featherdoc::detail::checked_append_xml_element(numbering_root, "w:num");
+    auto numbering_instance = insert_numbering_child(numbering_root, "w:num");
     if (numbering_instance == pugi::xml_node{}) {
         return {numbering_mutation_status::allocation_failed, std::nullopt};
     }

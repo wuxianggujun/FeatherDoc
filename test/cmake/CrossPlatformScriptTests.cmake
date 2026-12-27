@@ -229,6 +229,9 @@ if(NOT WIN32)
             aggregate
         )
         featherdoc_set_test_labels(build_release_governance_pipeline_report_aggregate release smoke release_smoke governance)
+        # The aggregate invokes several PowerShell reports on shared macOS runners.
+        set_tests_properties(build_release_governance_pipeline_report_aggregate
+            PROPERTIES TIMEOUT 120)
 
         add_test(
             NAME

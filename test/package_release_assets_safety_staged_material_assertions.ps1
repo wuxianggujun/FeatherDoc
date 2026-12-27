@@ -1,4 +1,11 @@
 Assert-NotContains -Path $stagedSummaryPath -UnexpectedText $resolvedRepoRoot -Label 'staged summary.json'
+foreach ($publicFile in @($stagedStartHerePath, $stagedGateSummaryPath, $stagedSummaryPath, $manifestPath)) {
+    Assert-NotContains -Path $publicFile -UnexpectedText 'internal observation' -Label $publicFile
+    Assert-NotContains -Path $publicFile -UnexpectedText 'review_note' -Label $publicFile
+}
+Assert-NotContains -Path $stagedStartHerePath -UnexpectedText 'private second line' -Label 'staged START_HERE.md'
+Assert-Contains -Path $stagedStartHerePath -ExpectedText 'Smoke review result: review_result.json' -Label 'staged START_HERE.md'
+Assert-Contains -Path $startHerePath -ExpectedText 'private second line' -Label 'original START_HERE.md'
 Assert-NotContains -Path $stagedGateSummaryPath -UnexpectedText $resolvedRepoRoot -Label 'staged gate_summary.json'
 Assert-NotContains -Path $stagedPdfGateSummaryPath -UnexpectedText $resolvedRepoRoot -Label 'staged PDF visual gate summary.json'
 Assert-NotContains -Path $manifestPath -UnexpectedText $resolvedRepoRoot -Label 'release_assets_manifest.json'

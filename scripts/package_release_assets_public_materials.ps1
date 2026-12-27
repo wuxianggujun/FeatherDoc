@@ -358,6 +358,7 @@ function Convert-StructuredValueToPublic {
     if ($Value -is [System.Collections.IDictionary]) {
         $result = [ordered]@{}
         foreach ($key in $Value.Keys) {
+            if ($key -match '(^|_)review_note$') { continue }
             $result[$key] = Convert-StructuredValueToPublic `
                 -Value $Value[$key] `
                 -RepoRoot $RepoRoot `
@@ -369,6 +370,7 @@ function Convert-StructuredValueToPublic {
     if ($Value -is [pscustomobject]) {
         $result = [ordered]@{}
         foreach ($property in $Value.PSObject.Properties) {
+            if ($property.Name -match '(^|_)review_note$') { continue }
             $result[$property.Name] = Convert-StructuredValueToPublic `
                 -Value $property.Value `
                 -RepoRoot $RepoRoot `
@@ -409,6 +411,14 @@ function Sanitize-StagedReleaseMaterials {
         }
 
         $content = Get-Content -Raw -LiteralPath $filePath
+        # A local review note can span several Markdown lines. Its matching
+        # result field starts the public evidence links for the same task.
+        if ($filePath -like '*.md' -and $content -match '(?m)^- [^\r\n]+ review note:') {
+            $content = $content -replace '(?ms)^- (?<task>[^\r\n]+?) review note:.*?(?=^- \k<task> review result:)', ''
+            if ($content -match '(?m)^- [^\r\n]+ review note:') {
+                throw "Cannot safely remove a local review note from $filePath."
+            }
+        }
         $content = Convert-ReleaseTextToPublic -Value $content -RepoRoot $RepoRoot
         Set-Content -LiteralPath $filePath -Encoding UTF8 -Value $content
     }

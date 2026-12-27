@@ -59,12 +59,19 @@ std::size_t pugi_failure_call = 0U;
 enum class pugi_failure_mode {
     return_null,
     throw_bad_alloc,
+    track_with_global_allocations,
 };
 
 pugi_failure_mode controlled_pugi_failure_mode =
     pugi_failure_mode::return_null;
 
+void record_controlled_allocation();
+
 auto controlled_pugi_allocate(std::size_t size) -> void * {
+    if (controlled_pugi_failure_mode ==
+        pugi_failure_mode::track_with_global_allocations) {
+        record_controlled_allocation();
+    }
     ++pugi_allocation_calls;
     if (pugi_failure_call != 0U &&
         pugi_allocation_calls == pugi_failure_call) {
@@ -2120,8 +2127,8 @@ FEATHERDOC_ALLOCATION_FAILURE_TEST_CASE(
 }
 
 FEATHERDOC_ALLOCATION_FAILURE_TEST_CASE(
-    "table paragraph insertion rolls back for every global allocation "
-    "failure") {
+    "table paragraph insertion rolls back for every global or XML "
+    "allocation failure throwing bad_alloc") {
     const auto fixture_xml = allocation_heavy_table_fixture_xml(2U, 2U);
     const auto inserted_text = replacement_cell_text();
     auto successful_allocation_count = std::size_t{0U};
@@ -2133,13 +2140,21 @@ FEATHERDOC_ALLOCATION_FAILURE_TEST_CASE(
         auto table = document.tables();
         auto inserted = featherdoc::Paragraph{};
         {
-            global_allocation_guard guard{0U};
-            inserted = table.insert_paragraph_after(
-                inserted_text, featherdoc::formatting_flag::bold);
+            // Text is copied straight into pugixml, so the C++ heap can
+            // stay idle. Include actual XML buffer requests in the same
+            // failure sequence without changing their allocator or deleter.
+            pugi_allocator_guard xml_guard{
+                pugi_failure_mode::track_with_global_allocations};
+            {
+                global_allocation_guard guard{0U};
+                inserted = table.insert_paragraph_after(
+                    inserted_text, featherdoc::formatting_flag::bold);
+                successful_allocation_count =
+                    observed_allocation_calls.load(std::memory_order_relaxed);
+            }
+            REQUIRE_GT(pugi_allocation_calls, 0U);
         }
         REQUIRE(inserted.valid());
-        successful_allocation_count =
-            observed_allocation_calls.load(std::memory_order_relaxed);
         REQUIRE_GT(successful_allocation_count, 0U);
     }
 
@@ -2162,17 +2177,19 @@ FEATHERDOC_ALLOCATION_FAILURE_TEST_CASE(
         auto old_paragraph = old_cell.paragraphs();
         auto old_run = old_paragraph.runs();
         auto inserted = featherdoc::Paragraph{};
-        auto observed_bad_alloc = false;
         try {
+            pugi_allocator_guard xml_guard{
+                pugi_failure_mode::track_with_global_allocations};
             global_allocation_guard guard{failure_call};
             inserted = table.insert_paragraph_after(
                 inserted_text, featherdoc::formatting_flag::bold);
         } catch (const std::bad_alloc &) {
-            observed_bad_alloc = true;
+            // Both propagated and internally handled failures must roll back.
         }
 
+        CHECK_GE(observed_allocation_calls.load(std::memory_order_relaxed),
+                 failure_call);
         CHECK_FALSE(inserted.valid());
-        CHECK((observed_bad_alloc || !inserted.valid()));
         CHECK(table.valid());
         CHECK(old_row.valid());
         CHECK(old_cell.valid());
@@ -2181,6 +2198,9 @@ FEATHERDOC_ALLOCATION_FAILURE_TEST_CASE(
         REQUIRE_FALSE(document.save());
         CHECK_EQ(read_test_docx_entry(path.path(), test_document_xml_entry),
                  xml_before);
+        CHECK(table.insert_paragraph_after(inserted_text,
+                                           featherdoc::formatting_flag::bold)
+                  .valid());
     }
 }
 

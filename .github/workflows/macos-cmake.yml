@@ -10,10 +10,19 @@ on:
       - dev
       - master
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner architecture
+        type: choice
+        default: macos-latest
+        options:
+          - macos-latest
+          - macos-15-intel
 
 jobs:
   minimal-build-test:
-    runs-on: macos-latest
+    # Keep push and PR checks available during hosted ARM64 capacity shortages.
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 60
 
     steps:

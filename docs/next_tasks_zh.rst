@@ -1,7 +1,7 @@
 后续任务清单（中文）
 ====================
 
-状态日期：2026-12-25
+状态日期：2026-12-27
 
 本页是当前长任务的可执行 backlog。Word/DOCX 收尾后项目进入维护模式，
 本页后续只记录 bug、安全、兼容性、构建、测试和文档维护项。它承接
@@ -37,7 +37,9 @@ P0：当前发布与 CI 守护
    * Windows MSVC CI 仍是最高风险入口，因为它同时覆盖 MSVC、PowerShell、UTF-8 和发布资产预览。
    * `v1.13.4 <https://github.com/wuxianggujun/FeatherDoc/releases/tag/v1.13.4>`_
      已于 2026-08-27（UTC）发布，提交为 ``adf23fae6b458c81ef81aebd7fd8910d4211e1cb``。
-     最新 CI 状态以 ``gh run list --branch dev`` 为准。
+   * ``v1.14.0`` 升级到 ABI 1.14，下游需要重新编译。发布前核对 Linux SONAME、
+     安装包版本、Word 截图和 MSVC 外部工程。macOS 常规检查使用 Intel，手动触发
+     时可选择 ``macos-latest`` 复核 ARM64。最新 CI 状态以 ``gh run list --branch dev`` 为准。
    * Issues 已开启，Bug 和功能建议均可从
      `反馈入口 <https://github.com/wuxianggujun/FeatherDoc/issues/new/choose>`_ 提交。
      遇到文本丢失时，分别核对打开后、编辑后以及保存重开后的文本和部件 XML。

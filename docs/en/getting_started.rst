@@ -6,9 +6,8 @@ the text. You need a C++20 compiler and CMake 3.21 or newer.
 On Windows, install the Visual Studio Desktop development with C++ workload.
 The first example runs without Microsoft Word, Qt or an input document.
 
-The example projects below are part of the development tree. If you have
-the ``v1.13.4`` source archive, it predates ``samples/quickstart``. Use a checkout
-containing this directory for the commands below.
+The source archive includes ``samples/quickstart`` starting with ``v1.14.0``.
+When upgrading from 1.13.x, rebuild applications against the 1.14 library.
 
 Install And Build
 -----------------

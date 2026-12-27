@@ -111,11 +111,18 @@ int main(int argc, char **argv) {
             "SECTION 1 REMOVABLE PART PAGE. This page starts with its own header and first-page footer.") ||
         !append_body_paragraph(
             doc,
-            "Page 2 should show BETA REMOVABLE HEADER at the top and BETA FIRST FOOTER at the bottom before part-removal cases run.") ||
+            "Page 2 uses BETA FIRST FOOTER. The default BETA REMOVABLE HEADER is visible on the next section's regular pages.") ||
         !append_body_paragraph(
             doc,
-            "After remove-header-part / remove-footer-part, the page 2 header or footer should disappear without moving the body copy.")) {
+            "After remove-footer-part the first-page footer should disappear without moving the body copy.")) {
         print_document_error(doc, "append section 1 body");
+        return 1;
+    }
+
+    // Finalize the section breaks before enabling a different first page.
+    // Otherwise section 2 inherits titlePg and hides its default footer on page 3.
+    if (!doc.append_section(false)) {
+        print_document_error(doc, "append section 2");
         return 1;
     }
 
@@ -130,20 +137,15 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    if (!doc.append_section(false)) {
-        print_document_error(doc, "append section 2");
-        return 1;
-    }
-
     if (!append_body_paragraph(
             doc,
             "SECTION 2 TARGET PAGES. This section starts with no header or footer parts of its own.") ||
         !append_body_paragraph(
             doc,
-            "Page 3 should stay headerless and footerless in the baseline, then pick up ALPHA SHARED FOOTER after assign-section-footer.") ||
+            "Page 3 inherits ALPHA SHARED FOOTER until assign-section-footer switches it to BETA FIRST FOOTER.") ||
         !append_body_paragraph(
             doc,
-            "Page 4 should stay headerless in the baseline, then pick up ALPHA SHARED HEADER after assign-section-header --kind even.")) {
+            "Page 4 inherits BETA REMOVABLE HEADER until assign-section-header --kind even selects ALPHA SHARED HEADER.")) {
         print_document_error(doc, "append section 2 intro");
         return 1;
     }
