@@ -67,7 +67,10 @@ jobs:
             readelf -d "${library_path}" |
               sed -n 's/.*Library soname: \[\(.*\)\]/\1/p'
           )"
-          test "${soname}" = "libFeatherDoc.so.1.13"
+          expected_abi="$(sed -nE 's/^CMAKE_PROJECT_VERSION:STATIC=([0-9]+\.[0-9]+)\..*/\1/p' build-linux-shared/CMakeCache.txt)"
+          test -n "${expected_abi}"
+          test "${soname}" = "libFeatherDoc.so.${expected_abi}"
+          echo "EXPECTED_ABI=${expected_abi}" >> "$GITHUB_ENV"
 
       - name: Install and run UTF-8 find_package consumer and quickstart
         shell: bash
@@ -80,7 +83,7 @@ jobs:
           cmake --install build-linux-shared --prefix "${install_prefix}"
           cmake -DBUILD_DIR=build-linux-shared -DINSTALL_PREFIX="${install_prefix}" \
             -P test/cmake/CheckCoreInstall.cmake
-          grep -F 'set(FeatherDoc_ABI_VERSION "1.13")' \
+          grep -Fx "set(FeatherDoc_ABI_VERSION \"${EXPECTED_ABI}\")" \
             "${install_prefix}/lib/cmake/FeatherDoc/FeatherDocConfig.cmake"
           cmake -S test/install_find_package -B "${consumer_build}" \
             -DCMAKE_BUILD_TYPE=Release \

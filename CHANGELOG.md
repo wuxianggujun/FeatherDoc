@@ -8,18 +8,26 @@ performance.
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-27
+
 ### Changed
 
+- Rebuild applications and libraries that link against FeatherDoc when upgrading
+  from 1.13.x. The shared library ABI is now 1.14 for both Core and PDF.
 - Move the experimental PDF libraries, public headers and dependency providers
   into the standalone `pdf/` project. Writer and importer remain off by default.
   Installing either library or a PDF-enabled CLI now requires an explicit
   `cmake --install <build> --component FeatherDocPdf`. Existing explicit
   `FeatherDoc` component requests continue to work with the separate package.
 - Download PDFio only when explicitly enabled with `FEATHERDOC_FETCH_PDFIO`.
-- Match the PDF shared-library ABI version to Core's major and minor versions.
+- Verify the Linux shared library and installed CMake package against the
+  configured major and minor version. Run macOS CI on Intel while Apple
+  Silicon capacity is limited, with ARM64 available by manual dispatch.
 
 ### Fixed
 
+- Keep decimal lists and bullets distinct in Microsoft Word by writing all
+  numbering definitions before their instances in the DOCX numbering part.
 - Resolve the thread dependency of HarfBuzz CMake exports and locate an
   unexported subset library alongside HarfBuzz for PDF builds and installed
   static consumers.
