@@ -199,22 +199,12 @@ int main(int argc, char **argv) {
     whole_table_margins.bottom_twips = 80U;
     whole_table_margins.right_twips = 120U;
     whole_table_region.cell_margins = whole_table_margins;
-    auto whole_table_borders = featherdoc::table_style_borders_definition{};
-    whole_table_borders.top = featherdoc::border_definition{
-        featherdoc::border_style::single, 8U, "4472C4", 0U};
-    whole_table_borders.bottom = featherdoc::border_definition{
-        featherdoc::border_style::single, 8U, "4472C4", 0U};
-    whole_table_borders.inside_horizontal = featherdoc::border_definition{
-        featherdoc::border_style::dotted, 4U, "A5A5A5", 0U};
-    whole_table_region.borders = whole_table_borders;
+    // Borders must come from the base style so switching to TableNormal
+    // visibly removes the TableGrid lines without touching the table binding.
     table_style.whole_table = whole_table_region;
 
     auto header_region = featherdoc::table_style_region_definition{};
     header_region.fill_color = std::string{"1F4E79"};
-    auto header_borders = featherdoc::table_style_borders_definition{};
-    header_borders.bottom = featherdoc::border_definition{
-        featherdoc::border_style::double_line, 8U, "1F4E79", 0U};
-    header_region.borders = header_borders;
     table_style.first_row = header_region;
     if (!doc.ensure_table_style("ReviewTable", table_style)) {
         print_document_error(doc, "ensure_table_style(ReviewTable)");

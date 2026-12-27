@@ -392,7 +392,7 @@ $baselineBodyTexts = @(
     "SECTION 1 BODY PAGE",
     "Page 2 should show BETA HEADER and BETA FIRST FOOTER in the baseline.",
     "SECTION 2 BODY PAGE",
-    "Page 3 should show no header and no footer in the baseline."
+    "This section inherits the preceding header and footer until moved to the front."
 )
 
 Invoke-Capture `
@@ -544,7 +544,7 @@ $summaryCases += [ordered]@{
     shown_footer_json = $insertShowFooterPath
     inspect_body_json = $insertInspectParagraphsPath
     expected_visual_cues = @(
-        "Page 3 changes from SECTION 2 BODY PAGE to a blank inserted section while still inheriting the previous BETA HEADER visually.",
+        "Page 3 changes from SECTION 2 BODY PAGE to a blank inserted section that inherits BETA HEADER and BETA FIRST FOOTER.",
         "The original section 2 content shifts to page 4 after the insertion.",
         "The inserted section keeps no local header/footer parts of its own."
     )
@@ -650,7 +650,7 @@ $summaryCases += [ordered]@{
     shown_footer_json = $copyShowFooterPath
     inspect_body_json = $copyInspectParagraphsPath
     expected_visual_cues = @(
-        "Page 3 stays blank in the body, keeps the inherited BETA HEADER, and now gains BETA FIRST FOOTER after copying section 1 layout into the inserted section.",
+        "Page 3 keeps its blank body, BETA HEADER and BETA FIRST FOOTER when the inherited layout becomes explicit.",
         "The copied layout does not change body paragraph order.",
         "Section 2 now exposes the same header/footer references as section 1."
     )
@@ -659,7 +659,7 @@ $summaryCases += [ordered]@{
 
 $reorderedBodyTexts = @(
     "SECTION 2 BODY PAGE",
-    "Page 3 should show no header and no footer in the baseline.",
+    "This section inherits the preceding header and footer until moved to the front.",
     "SECTION 0 BODY PAGE",
     "Page 1 should show ALPHA HEADER and no footer in the baseline.",
     "SECTION 1 BODY PAGE",

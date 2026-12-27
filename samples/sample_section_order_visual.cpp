@@ -100,6 +100,15 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    // The first-page footer activates titlePg for both header and footer.
+    // Reuse the same BETA part on that first page and on regular pages.
+    if (!doc.assign_section_header_paragraphs(
+                1U, 1U, featherdoc::section_reference_kind::first_page)
+             .has_next()) {
+        print_document_error(doc, "link section 1 first-page header");
+        return 1;
+    }
+
     if (!doc.append_section(false)) {
         print_document_error(doc, "append section 2");
         return 1;
@@ -108,7 +117,7 @@ int main(int argc, char **argv) {
     if (!append_body_paragraph(doc, "SECTION 2 BODY PAGE") ||
         !append_body_paragraph(
             doc,
-            "Page 3 should show no header and no footer in the baseline.")) {
+            "This section inherits the preceding header and footer until moved to the front.")) {
         print_document_error(doc, "seed section 2 body");
         return 1;
     }

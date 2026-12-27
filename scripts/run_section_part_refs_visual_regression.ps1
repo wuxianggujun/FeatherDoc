@@ -524,7 +524,7 @@ $summaryCases += [ordered]@{
     paragraph_json = $assignHeaderParagraphJsonPath
     part_inspect_json = $assignHeaderPartsJsonPath
     expected_visual_cues = @(
-        "Page 4 changes from no header to ALPHA SHARED HEADER after assigning the shared even header into section 2.",
+        "Page 4 changes from the inherited BETA REMOVABLE HEADER to ALPHA SHARED HEADER after assigning the shared even header into section 2.",
         "Section 2 body copy remains in place while the new even-page header appears above it.",
         "The shared header part is still reused rather than cloned, and now references section 0 default plus section 2 even."
     )
