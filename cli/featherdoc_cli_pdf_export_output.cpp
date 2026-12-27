@@ -69,6 +69,7 @@ auto write_pdf_export_summary_json(std::string_view command,
            << ",\"options\":";
     write_pdf_export_options_json(output, options);
     output << "}\n";
+    output.close();
     if (!output.good()) {
         error_message =
             "failed to write PDF export summary: " +

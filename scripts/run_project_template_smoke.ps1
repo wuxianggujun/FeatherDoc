@@ -793,7 +793,8 @@ $summary = [ordered]@{
     entries = $results
 }
 
-($summary | ConvertTo-Json -Depth 12) | Set-Content -LiteralPath $summaryPath -Encoding UTF8
+# Render steps contain nested requests and binding objects beyond depth 12.
+($summary | ConvertTo-Json -Depth 32 -WarningAction Stop) | Set-Content -LiteralPath $summaryPath -Encoding UTF8
 Write-SummaryMarkdown -Path $summaryMarkdownPath -RepoRoot $repoRoot -Summary $summary
 
 Write-Step "Summary JSON: $summaryPath"

@@ -141,6 +141,7 @@ function Assert-ReleaseOutputArtifactPathContract {
 
 $resolvedRepoRoot = (Resolve-Path -LiteralPath $RepoRoot).Path
 $workflowRelativePaths = @(
+    ".github\workflows\docs-pages.yml",
     ".github\workflows\windows-msvc.yml",
     ".github\workflows\linux-cmake.yml",
     ".github\workflows\macos-cmake.yml",
@@ -178,6 +179,19 @@ foreach ($relativePath in $workflowRelativePaths) {
         Assert-ContainsText -Text $workflowTexts[$relativePath] -ExpectedText "uses: actions/upload-artifact@v7" `
             -Message "Workflow '$relativePath' should use the Node 24-compatible upload-artifact major."
     }
+}
+
+$docsWorkflow = $workflowTexts[".github\workflows\docs-pages.yml"]
+foreach ($marker in @(
+        "samples/quickstart/**",
+        "sphinx-build -W",
+        "uses: actions/setup-python@v6",
+        "uses: actions/configure-pages@v6",
+        "uses: actions/upload-pages-artifact@v5",
+        "uses: actions/deploy-pages@v5"
+    )) {
+    Assert-ContainsText -Text $docsWorkflow -ExpectedText $marker `
+        -Message "Docs Pages should keep strict builds, source tracking and Node 24-compatible actions. Missing '$marker'."
 }
 
 $windowsWorkflow = $workflowTexts[".github\workflows\windows-msvc.yml"]
@@ -347,6 +361,9 @@ foreach ($marker in @(
 
 foreach ($marker in @(
         "shared-library-abi:",
+        "!/pdf/",
+        "test ! -e pdf",
+        "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
         "-DBUILD_SHARED_LIBS=ON",
         "source_compat_v1_13_2_tests",
         "abi_compat_v1_13_3_runtime_tests",
@@ -355,7 +372,9 @@ foreach ($marker in @(
         "install-$unicodePathSuffix",
         "consumer-$unicodePathSuffix",
         'set(FeatherDoc_ABI_VERSION "1.13")',
-        "featherdoc_install_smoke"
+        "featherdoc_install_smoke",
+        "cmake -S samples/quickstart",
+        "ctest --test-dir build-linux-shared/quickstart"
     )) {
     Assert-ContainsText -Text $linuxWorkflow -ExpectedText $marker `
         -Message "Linux workflow should keep the shared-library ABI gate marker '$marker'."

@@ -6,7 +6,7 @@ explicit licensing boundaries.
 
 ## Before Opening a Pull Request
 
-Please open or reference an issue first when your change does any of the
+Please [open or reference an issue](https://github.com/wuxianggujun/FeatherDoc/issues/new/choose) first when your change does any of the
 following:
 
 1. Changes the public API.
@@ -177,7 +177,9 @@ For the current repository-side release rules, see:
 
 ## Reporting Bugs
 
-Use GitHub issues and include:
+Use the [bug report template](https://github.com/wuxianggujun/FeatherDoc/issues/new?template=bug_report.md).
+Reports in Chinese or English are welcome. Include the FeatherDoc tag or commit
+and these details.
 
 1. Compiler and version.
 2. CMake generator.
@@ -185,6 +187,11 @@ Use GitHub issues and include:
 4. Minimal reproduction code.
 5. Whether the issue reproduces on MSVC.
 6. A sanitized sample `.docx` if the issue depends on document contents.
+
+For text round trips, give the expected and actual strings with spaces, tabs and
+line breaks visible. State whether the difference first appears after `open()`,
+after editing, or after saving and reopening. For a lifecycle error, include
+`last_error().detail` and `last_error().entry_name` after removing private paths.
 
 ## Licensing Note For Contributions
 

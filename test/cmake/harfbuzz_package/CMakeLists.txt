@@ -1,0 +1,43 @@
+cmake_minimum_required(VERSION 3.20)
+project(FeatherDocHarfBuzzPackageTest LANGUAGES NONE)
+include("${CMAKE_CURRENT_LIST_DIR}/../../../pdf/cmake/FeatherDocPdfThirdParty.cmake")
+
+# Exercise dependency lookup without probing a compiler or the host libraries.
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/FindThreads.cmake"
+    "add_library(Threads::Threads INTERFACE IMPORTED)\nset(Threads_FOUND TRUE)\n")
+list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_BINARY_DIR}")
+set(CMAKE_FIND_LIBRARY_PREFIXES lib)
+set(CMAKE_FIND_LIBRARY_SUFFIXES .a)
+set(prefix "${CMAKE_CURRENT_BINARY_DIR}/prefix")
+file(MAKE_DIRECTORY "${prefix}/include" "${prefix}/lib" "${prefix}/incomplete/lib")
+file(TOUCH "${prefix}/include/hb-subset.h")
+set(subset libharfbuzz-subset.a)
+file(TOUCH "${prefix}/lib/${subset}")
+list(PREPEND CMAKE_PREFIX_PATH "${prefix}")
+add_library(harfbuzz::harfbuzz UNKNOWN IMPORTED)
+set_target_properties(harfbuzz::harfbuzz PROPERTIES
+    IMPORTED_CONFIGURATIONS RELEASE
+    IMPORTED_LOCATION_RELEASE "${prefix}/incomplete/lib/harfbuzz"
+    INTERFACE_INCLUDE_DIRECTORIES "${prefix}/include"
+    INTERFACE_LINK_LIBRARIES Threads::Threads)
+featherdoc_find_harfbuzz_subset()
+featherdoc_add_harfbuzz_targets()
+if(TARGET harfbuzz::harfbuzz-subset OR FEATHERDOC_HARFBUZZ_SUBSET_AVAILABLE)
+    message(FATAL_ERROR "Resolved a subset library from an unrelated prefix")
+endif()
+set_property(TARGET harfbuzz::harfbuzz PROPERTY IMPORTED_LOCATION_RELEASE "${prefix}/lib/harfbuzz")
+featherdoc_find_harfbuzz_subset()
+get_target_property(location harfbuzz::harfbuzz-subset IMPORTED_LOCATION_RELEASE)
+if(NOT location STREQUAL "${prefix}/lib/${subset}")
+    message(FATAL_ERROR "Expected the subset library next to HarfBuzz, got ${location}")
+endif()
+set(CMAKE_DISABLE_FIND_PACKAGE_Threads TRUE)
+featherdoc_add_harfbuzz_targets()
+if(FEATHERDOC_HARFBUZZ_SUBSET_AVAILABLE)
+    message(FATAL_ERROR "Missing Threads must disable this HarfBuzz export")
+endif()
+unset(CMAKE_DISABLE_FIND_PACKAGE_Threads)
+featherdoc_add_harfbuzz_targets()
+if(NOT FEATHERDOC_HARFBUZZ_SUBSET_AVAILABLE OR NOT TARGET Threads::Threads)
+    message(FATAL_ERROR "HarfBuzz thread dependency was not resolved")
+endif()

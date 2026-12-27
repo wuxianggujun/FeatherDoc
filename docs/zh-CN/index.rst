@@ -6,8 +6,8 @@ Release v\ |version|
 FeatherDoc 是一个 C++20 ``.docx`` 文档库，用于创建、读取、编辑、检查和
 重写 Microsoft Word 文档。
 
-这个入口保留主要阅读路径：快速开始、API 参考、PDF 工作流，以及当前
-项目治理与长任务推进入口。旧的根目录长文档不再作为公开导航的一部分。
+第一次使用时，先运行 :doc:`快速开始 <getting_started>` 中的独立 CMake 项目。
+它会写出并重开 DOCX，也提供可选的 Qt 6 中文报表示例。
 
 语言
 ----
@@ -20,10 +20,8 @@ FeatherDoc 是一个 C++20 ``.docx`` 文档库，用于创建、读取、编辑�
 * :doc:`getting_started`
 * :doc:`word_document_workflow`
 * :doc:`api/index`
-* :doc:`api/pdf_workflow`
-* :doc:`../current_direction_zh`
-* :doc:`../next_tasks_zh`
-* :doc:`../long_task_board_zh`
+* :doc:`api/pdf_workflow` （可选扩展，需单独安装）
+* `提交问题或功能建议 <https://github.com/wuxianggujun/FeatherDoc/issues/new/choose>`_
 
 .. toctree::
    :maxdepth: 2
@@ -37,11 +35,3 @@ FeatherDoc 是一个 C++20 ``.docx`` 文档库，用于创建、读取、编辑�
 
    getting_started
    word_document_workflow
-
-.. toctree::
-   :maxdepth: 1
-   :caption: 项目治理与任务推进
-
-   ../current_direction_zh
-   ../next_tasks_zh
-   ../long_task_board_zh

@@ -657,6 +657,27 @@ TEST_CASE("ensure section header and footer paragraphs create references for a "
     fs::remove(target);
 }
 
+TEST_CASE("section text preserves space-only lines and writes Word tab elements") {
+    const auto path = std::filesystem::current_path() / "section_space_roundtrip.docx";
+    featherdoc::Document doc(path);
+    REQUIRE_FALSE(doc.create_empty());
+    REQUIRE(doc.replace_section_header_text(0, "  \r\nLeft\tRight"));
+    REQUIRE(doc.replace_section_footer_text(0, " \t "));
+    REQUIRE_FALSE(doc.save());
+
+    for (const auto *part : {"word/header1.xml", "word/footer1.xml"}) {
+        CHECK_NE(read_test_docx_entry(path, part).find("<w:tab"), std::string::npos);
+    }
+    featherdoc::Document reopened(path);
+    REQUIRE_FALSE(reopened.open());
+    auto header = reopened.section_header_paragraphs(0);
+    CHECK_EQ(header.runs().get_text(), "  ");
+    header.next();
+    CHECK_EQ(header.runs().get_text(), "Left\tRight");
+    CHECK_EQ(reopened.section_footer_paragraphs(0).runs().get_text(), " \t ");
+    std::filesystem::remove(path);
+}
+
 TEST_CASE("replace section header and footer text rewrites parts cleanly") {
     namespace fs = std::filesystem;
 

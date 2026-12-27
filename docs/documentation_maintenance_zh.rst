@@ -1,12 +1,56 @@
 文档维护与清理计划
 ==================
 
-状态日期：2026-06-16
+状态日期：2026-12-25
 
 本页用于固定当前 ``dev`` 分支的文档维护边界，避免后续继续把旧
 ``codex/*`` 分支里的文档、PDF 样例或历史研究材料整批搬入。它只记录维护
 策略，不代表已经完成完整构建、完整 CTest、Word release gate 或 PDF visual gate。
 
+
+从用户反馈定位 DOCX 问题
+-------------------------
+
+从 `Issues <https://github.com/wuxianggujun/FeatherDoc/issues>`_ 获取版本、复现步骤和脱敏文件。
+把复现缩小到一个段落或一个部件，依次核对打开后、修改后、保存再打开后的结果。
+若文件内容正确但显示不同，记录阅读器版本、字体和预期排版，单独验证显示效果。
+
+* **对照接口**。从 ``include/featherdoc.hpp`` 进入。文档生命周期见 ``include/featherdoc/document.hpp``，
+  错误信息见 ``include/featherdoc/document_core.hpp``，段落和 run 见 ``include/featherdoc/text.hpp``，
+  正文、页眉和页脚的统一编辑入口见 ``include/featherdoc/template_part.hpp``。
+* **打开与解析**。``src/document_lifecycle_methods.inc`` 负责创建文档和打开主部件。
+  页眉页脚的加载见 ``src/document.cpp`` 中的 ``load_related_xml_part``，
+  脚注、尾注和批注等可选部件见 ``src/document_template_package_part_helpers.inc``。
+  生命周期调用失败时先记录 ``last_error()`` 的 ``detail``、``entry_name`` 和可选的 ``xml_offset``。
+* **编辑与提取**。``src/paragraph.cpp``、``src/run.cpp`` 和 ``src/table.cpp`` 实现对应的编辑接口。
+  纯文本片段的解析和写入集中在 ``src/xml_helpers.cpp``。修改规则后，需同时覆盖单独存放的空格、
+  连续制表符、段内换行以及属性中的制表位。用 ``src/document_template_field_helpers.inc``
+  排查字段指令与显示值的差异。
+* **保存与重开**。``src/document_save_methods.inc`` 中的 ``save()`` 委托给 ``save_as()``。
+  检查输出包内对应的 XML，再用新的 ``Document`` 打开文件。对比节点、文本和属性，
+  不依赖 ZIP 字节顺序或 XML 缩进。用 ``test/document_core_run_tests.cpp`` 中的用例作为起点。
+
+同步用户文档
+------------
+
+公开文档在 ``docs/en/`` 和 ``docs/zh-CN/``。两种语言共用 ``samples/quickstart/`` 下的
+示例源码，Sphinx 通过 ``literalinclude`` 展示。修改示例时，按 README 验证安装包和独立项目，
+再检查两个快速开始页面。内部维护记录由 ``docs/conf.py`` 排除，公开目录只链接会构建的页面。
+
+在仓库根目录用 Python 3.11 或更高版本的虚拟环境运行以下命令，随后打开
+``docs/_build/html/index.html`` 检查双语切换和示例。GitHub Pages 使用相同的警告检查。
+
+.. code-block:: sh
+
+   python -m pip install -r docs/requirements.txt
+   python -m sphinx -E -a -W --keep-going -b html docs docs/_build/html
+
+Windows 已配置 ``BUILD_TESTING=ON`` 的构建目录还可运行以下检查。多配置生成器需指定
+与本地构建一致的配置，示例使用 ``Release``。
+
+.. code-block:: powershell
+
+   ctest --test-dir build -C Release --output-on-failure --no-tests=error -R '^(docs_conf_version_sync|docs_bilingual_entrypoints_contract|github_actions_workflow_maintenance)$'
 
 当前活动入口
 ------------

@@ -311,6 +311,20 @@ function Get-BundledReleaseFontFiles {
     return @($fontFiles | Sort-Object -Unique)
 }
 
+function Assert-CoreInstallTree {
+    param([Parameter(Mandatory = $true)][string]$Root)
+
+    # Reused prefixes can contain old files absent from install_manifest.txt.
+    # Only inspect paths relative to the staged Core tree, never the evidence ZIP.
+    $base = (Get-Item -LiteralPath $Root).FullName
+    foreach ($file in Get-ChildItem -LiteralPath $base -File -Recurse -Force) {
+        $relative = $file.FullName.Substring($base.Length).TrimStart('\', '/')
+        if ($relative -match 'pdf|freetype|harfbuzz|libpng|zlib') {
+            throw "Core install contains an optional PDF artifact: $relative. Use separate clean install prefixes for Core and FeatherDocPdf."
+        }
+    }
+}
+
 function Assert-NoBundledReleaseFontFiles {
     param([string[]]$RootPaths)
 

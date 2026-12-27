@@ -117,6 +117,31 @@ function Expand-TemplateSchemaArgumentList {
 }
 
 function Get-TemplateSchemaVcvarsPath {
+    $relativePath = "VC\Auxiliary\Build\vcvars64.bat"
+    if (-not [string]::IsNullOrWhiteSpace($env:VSINSTALLDIR)) {
+        $activePath = Join-Path $env:VSINSTALLDIR $relativePath
+        if (Test-Path -LiteralPath $activePath -PathType Leaf) {
+            return $activePath
+        }
+    }
+
+    $installerRoot = [Environment]::GetFolderPath('ProgramFilesX86')
+    if ($installerRoot) {
+        $vswhere = Join-Path $installerRoot "Microsoft Visual Studio\Installer\vswhere.exe"
+        if (Test-Path -LiteralPath $vswhere -PathType Leaf) {
+            $installation = & $vswhere -latest -products '*' `
+                -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+                -property installationPath
+            if ($LASTEXITCODE -eq 0 -and $installation) {
+                $detectedPath = Join-Path $installation.Trim() $relativePath
+                if (Test-Path -LiteralPath $detectedPath -PathType Leaf) {
+                    return $detectedPath
+                }
+            }
+        }
+    }
+
+    # Keep existing installations usable when the Visual Studio Installer is unavailable.
     $candidates = @(
         "D:\Program Files\Microsoft Visual Studio\18\Professional\VC\Auxiliary\Build\vcvars64.bat",
         "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat",
@@ -131,7 +156,7 @@ function Get-TemplateSchemaVcvarsPath {
         }
     }
 
-    throw "Could not locate vcvars64.bat for MSVC command-line builds."
+    throw "Could not locate vcvars64.bat. Install the MSVC x64 tools or set VSINSTALLDIR to your Visual Studio installation."
 }
 
 function Invoke-TemplateSchemaMsvcCommand {

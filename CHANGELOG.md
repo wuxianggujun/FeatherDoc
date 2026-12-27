@@ -8,6 +8,52 @@ performance.
 
 ## [Unreleased]
 
+### Changed
+
+- Move the experimental PDF libraries, public headers and dependency providers
+  into the standalone `pdf/` project. Writer and importer remain off by default.
+  Installing either library or a PDF-enabled CLI now requires an explicit
+  `cmake --install <build> --component FeatherDocPdf`. Existing explicit
+  `FeatherDoc` component requests continue to work with the separate package.
+- Download PDFio only when explicitly enabled with `FEATHERDOC_FETCH_PDFIO`.
+- Match the PDF shared-library ABI version to Core's major and minor versions.
+
+### Fixed
+
+- Resolve the thread dependency of HarfBuzz CMake exports and locate an
+  unexported subset library alongside HarfBuzz for PDF builds and installed
+  static consumers.
+- Replace multiple template fields in a single Word run and preserve the
+  document when a content-control batch fails. Prevent image extraction from
+  replacing the source DOCX or an existing image.
+- Read PDF ActualText from the correct page, preserve supplementary Unicode
+  characters and keep repeated text in separate marked spans. Preserve an
+  open DOCX when PDF import fails.
+- Preserve existing PDF output on write failure, isolate temporary images
+  across conversions and reject conflicting CLI input, output and summary paths.
+- Select the matching PDF runtime DLLs for each Windows build configuration.
+- Load PDF font data in bulk and avoid a redundant copy during text shaping.
+- Protect shared FreeType faces during concurrent PDF font lookup and text measurement.
+- Refresh PDF glyph coverage and text metrics when a font's size or modification
+  time changes. Retry missing or invalid fonts and retain at most 16 faces per cache.
+- Discard rejected HarfBuzz font data so a repaired file can be shaped again
+  even when its size and timestamp are preserved.
+- Preserve spaces stored in a separate Word text node when opening, editing
+  and saving a DOCX. Paragraph tab stops no longer appear as extra characters
+  in extracted text.
+- Write tabs and line breaks as Word elements in plain text, notes, revisions
+  and field results. Read them back in complex field results as well.
+- Respect `VSINSTALLDIR` and query `vswhere` when finding the x64 MSVC tools
+  for template checks on Windows, including custom installation directories.
+- Preserve nested render bindings as JSON objects in template smoke reports
+  and when syncing visual review results.
+
+### Added
+
+- Add a standalone CMake example that creates and reopens a DOCX using the
+  installed package, plus an optional Qt 6 example for a Chinese report.
+  Both getting-started guides include the same source files as the examples.
+
 ## [1.13.4] - 2026-08-27
 
 ### Changed

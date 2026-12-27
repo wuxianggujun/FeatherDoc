@@ -1,10 +1,12 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
+#include "pdf_test_font_file.hpp"
 
 #include <featherdoc/pdf/pdf_text_shaper.hpp>
 
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <numeric>
 #include <string>
 #include <string_view>
@@ -106,6 +108,26 @@ TEST_CASE("text shaper reports missing font paths") {
     CHECK(run.glyphs.empty());
     CHECK_FALSE(run.error_message.empty());
     CHECK(run.error_message.find("does not exist") != std::string::npos);
+}
+
+TEST_CASE("text shaper retries a repaired font with unchanged metadata") {
+    using namespace featherdoc::pdf;
+    const auto source = first_existing_path(candidate_latin_fonts());
+    if (!pdf_text_shaper_has_harfbuzz() || source.empty()) {
+        MESSAGE("font repair test requires HarfBuzz and a Latin font");
+        return;
+    }
+    const test::TemporaryFont font;
+    const PdfTextShaperOptions options{font.path, 12.0};
+    std::ofstream(font.path, std::ios::binary).close();
+    std::filesystem::resize_file(font.path, std::filesystem::file_size(source));
+    const auto modified = std::filesystem::last_write_time(font.path);
+    REQUIRE_FALSE(shape_pdf_text("office", options).error_message.empty());
+    font.install(source);
+    std::filesystem::last_write_time(font.path, modified);
+    const auto repaired = shape_pdf_text("office", options);
+    CHECK(repaired.error_message.empty());
+    CHECK_FALSE(repaired.glyphs.empty());
 }
 
 TEST_CASE("text shaper produces HarfBuzz glyph positions when available") {

@@ -240,6 +240,15 @@ if (Test-Path -LiteralPath $canonicalSchemaPath) {
         -Message "Render data smoke should write the rendered DOCX."
     Assert-True -Condition (Test-Path -LiteralPath $reuseRenderData.summary_json) `
         -Message "Render data smoke should write its summary JSON."
+    $originalRender = Get-Content -Raw -Encoding UTF8 -LiteralPath $reuseRenderData.summary_json | ConvertFrom-Json
+    $originalStep = $originalRender.steps | Where-Object name -EQ 'render_template_document'
+    $embeddedStep = $reuseRenderData.result.steps | Where-Object name -EQ 'render_template_document'
+    $bindings = $embeddedStep.summary.steps[0].request.bindings
+    Assert-True -Condition ($bindings[0] -is [PSCustomObject]) `
+        -Message "Nested render bindings must remain JSON objects."
+    Assert-Equal -Actual ($bindings | ConvertTo-Json -Depth 32 -Compress) `
+        -Expected ($originalStep.summary.steps[0].request.bindings | ConvertTo-Json -Depth 32 -Compress) `
+        -Message "The smoke summary must preserve the original render bindings."
     Assert-Equal -Actual ([int]$reuseRenderData.remaining_placeholder_count) -Expected 0 `
         -Message "Render data smoke should leave no unresolved placeholders."
 }

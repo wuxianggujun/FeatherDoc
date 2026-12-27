@@ -45,6 +45,8 @@ TEST_CASE("cli print_usage includes core command families") {
              std::string::npos);
     CHECK_NE(text.find("min_table_continuation_confidence"),
              std::string::npos);
+#else
+    CHECK_EQ(text.find("featherdoc_cli import-pdf"), std::string::npos);
 #endif
     CHECK_NE(text.find("featherdoc_cli inspect-styles <input.docx>"),
              std::string::npos);

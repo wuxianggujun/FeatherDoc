@@ -5,14 +5,83 @@
 > 默认核心入口 `include/featherdoc/core.hpp` 与 `include/featherdoc/fwd.hpp`
 > 不启用 PDFio / PDFium；实验性 PDF 头仍只在对应构建选项和安装条件下暴露。
 
-## 什么时候需要看这份文档
+## Word 用户可以跳过本页
 
-只有推进 Word ⇄ PDF 转换器时才需要看这里：
+普通用户按 [Word 快速开始](README.zh-CN.md#快速开始) 安装即可。根工程和
+`pdf/` 子工程的导入、导出开关都默认关闭。普通 `cmake --install` 不会安装 PDF
+库、头文件、依赖、工作流文档或启用了转换功能的 CLI。
 
-- `FEATHERDOC_BUILD_PDF=ON`：启用 PDFio 写出方向
-- `FEATHERDOC_BUILD_PDF_IMPORT=ON`：启用 PDFium 读入方向
+## 单独构建与安装 FeatherDocPdf
 
-普通库构建不需要这些步骤。
+`pdf/src`、`pdf/include/featherdoc/pdf` 和 `pdf/cmake` 分别保存库实现、公共头和依赖配置。
+扩展通过已安装的 `FeatherDoc::Core` 获取文档模型。根工程仍提供显式集成入口，
+用于构建带转换命令的 CLI、样例和集成测试。两个入口使用相同的目标与安装规则。
+
+下面的 PowerShell 示例从仓库根目录运行。先完成 Word 快速开始，将 Core 安装到
+`build/install`。为写出方向准备 PDFio v1.6.3 源码，确保 CMake 能找到 FreeType、
+ZLIB、PNG 和启用时的 HarfBuzz。使用 vcpkg 时，配置扩展和消费方时都传入
+`"-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"`。
+
+Linux 上如果自行用 CMake 编译 HarfBuzz 11.3.3，在首次配置 **HarfBuzz** 时传入
+`-DCMAKE_INSTALL_INCLUDEDIR=include`，避免导出的头文件路径变成 `/harfbuzz`。
+将安装前缀加入 `CMAKE_PREFIX_PATH`。若包只导出 `harfbuzz::harfbuzz`，扩展会检查
+其头文件目录中的 `hb-subset.h` 和同一库目录中的 `harfbuzz-subset`。静态库使用方
+也需要这套依赖。可调用 `pdf_text_shaper_has_harfbuzz()` 确认是否启用了塑形。
+
+```powershell
+cmake -S pdf -B build/writer -DCMAKE_BUILD_TYPE=Release `
+  "-DCMAKE_PREFIX_PATH=$PWD/build/install" `
+  -DFEATHERDOC_BUILD_PDF=ON -DFEATHERDOC_FETCH_PDFIO=OFF `
+  "-DFEATHERDOC_PDFIO_SOURCE_DIR=$PWD/tmp/pdfio-src"
+cmake --build build/writer --config Release --target FeatherDocPdf --parallel 1
+cmake --install build/writer --config Release --component FeatherDocPdf --prefix build/pdf-install
+```
+
+只需读入时，单独打开 `FEATHERDOC_BUILD_PDF_IMPORT`。把 `PDFium_DIR` 改成包含
+`PDFiumConfig.cmake` 的实际路径。这个配置不需要 PDFio。
+
+```powershell
+cmake -S pdf -B build/reader -DCMAKE_BUILD_TYPE=Release `
+  "-DCMAKE_PREFIX_PATH=$PWD/build/install" `
+  -DFEATHERDOC_BUILD_PDF_IMPORT=ON -DFEATHERDOC_PDFIUM_PROVIDER=package `
+  "-DPDFium_DIR=$PWD/tmp/pdfium"
+cmake --build build/reader --config Release --target FeatherDocPdfImport --parallel 1
+cmake --install build/reader --config Release --component FeatherDocPdf --prefix build/reader-install
+```
+
+需要双向转换时，在同一个新构建目录里同时开启两个选项并提供两组依赖，构建两个目标后安装一次。
+写入器使用备用源码依赖，或读入器使用 `source` / `prebuilt` 提供器时，对应库只在构建目录可用。
+依赖包缺失时，如需复用 PDFium 源码中的 FreeType、libpng 或 zlib，
+显式传入 `-DFEATHERDOC_PDF_THIRD_PARTY_DIR=<PDFium 源码目录>/third_party`。
+独立扩展不再猜测父目录中 `tmp/pdfium-workspace` 的位置。
+遇到 `build-tree only` 提示时，需先改用可由 CMake 找到的依赖包，才能安装对应组件。
+
+消费方传入核心和扩展的前缀，例如 `"-DCMAKE_PREFIX_PATH=$PWD/build/install;$PWD/build/pdf-install"`。
+静态扩展的消费方还需提供所选方向的链接依赖。共享扩展仅在构建时查找私有开发包，
+部署时仍需准备对应的运行库。根工程的转换 CLI 仅在所有启用的模块均可安装时随扩展安装。
+核心版本须与构建扩展时完全一致，包括补丁版本。共享扩展的 `SOVERSION` 与核心一样使用
+主版本号和次版本号。以下写法用于导出，导入时将 `Pdf` 组件与目标后缀换成 `PdfImport`。
+
+```cmake
+find_package(FeatherDocPdf CONFIG REQUIRED COMPONENTS Pdf)
+target_link_libraries(my_app PRIVATE FeatherDoc::Pdf)
+```
+
+### 从原来的一体安装迁移
+
+- 旧项目可保留 `find_package(FeatherDoc CONFIG REQUIRED COMPONENTS Core Pdf)`、
+  `FeatherDoc::Pdf` 和 `#include <featherdoc/pdf/pdf_writer.hpp>`。先安装 Core 和扩展，
+  再把两个前缀都交给 CMake。仅请求 `Core` 或 `Word` 不会查找扩展。
+- 原来从仓库根目录启用 PDF 的用户可保留编译命令。普通安装会跳过带 PDF 功能的 CLI，
+  需额外执行 `cmake --install build-pdf --config Release --component FeatherDocPdf --prefix build/pdf-install`。
+  只需要 Word CLI 时请在单独的默认配置中构建。Windows 上运行时还要让依赖 DLL 位于 `PATH` 中。
+- 请给核心和扩展使用不同的安装前缀。切换配置时用新的构建目录和空前缀，
+  避免旧的 CMake 缓存保留开启状态，或旧头文件遗留在安装目录中。
+- Windows 安装验证脚本 `scripts/run_install_find_package_smoke.ps1` 默认只验收核心包。
+  显式传入 `-PdfInstallDir build/pdf-install` 后，脚本根据已安装的目标分别验证新旧包名。
+  仅导入时可传 `-PdfInstallDir build/reader-install -PdfiumDir tmp/pdfium`，
+  脚本使用独立的单页 PDF 样本。双向安装时直接读取本轮生成的 Unicode 文件名 PDF，
+  再保存并重开 DOCX 核对原文。按需指定 `-ToolchainFile` 和依赖 DLL 搜索路径。
 
 > 注意：Word COM 只用于 `scripts/run_word_visual_smoke.ps1` 及其上层本地验证脚本，
 > 不属于 FeatherDoc 库 API，也不会进入默认关闭的核心构建目标。
@@ -67,12 +136,14 @@ FEATHERDOC_BUILD_PDF_IMPORT:BOOL=OFF
 
 ## 准备 PDFio
 
-PDFio 用于 Word → PDF 写出方向。
+PDFio 仅用于 Word → PDF。启用导出时，默认需要本地 PDFio 源码。
+如需让 CMake 下载，省略本地源码目录并显式传入 `-DFEATHERDOC_FETCH_PDFIO=ON`。
+旧构建目录可能保留开启的缓存值。离线构建请显式指定 `-DFEATHERDOC_FETCH_PDFIO=OFF`。
 
 如果使用本地源码 checkout：
 
 ```powershell
-git clone https://github.com/michaelrsweet/pdfio.git tmp/pdfio-src
+git clone --depth 1 --branch v1.6.3 https://github.com/michaelrsweet/pdfio.git tmp/pdfio-src
 ```
 
 构建 PDFio probe：

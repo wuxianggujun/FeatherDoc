@@ -87,7 +87,6 @@ tmp-word-com.txt
 
 # vim swap files
 **/*.swp
-.ace-tool/
 .codex-temp/
 .codex-tmp/
 __pycache__/

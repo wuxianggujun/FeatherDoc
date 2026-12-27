@@ -602,7 +602,7 @@ Set-ProjectTemplateSmokePropertyValue -Object $summary -Name "visual_review_unde
 Set-ProjectTemplateSmokePropertyValue -Object $summary -Name "passed" -Value $summaryPassed
 Set-ProjectTemplateSmokePropertyValue -Object $summary -Name "overall_status" -Value $overallStatus
 
-($summary | ConvertTo-Json -Depth 12) | Set-Content -LiteralPath $resolvedSummaryJson -Encoding UTF8
+($summary | ConvertTo-Json -Depth 32 -WarningAction Stop) | Set-Content -LiteralPath $resolvedSummaryJson -Encoding UTF8
 Write-SummaryMarkdown -Path $resolvedSummaryMarkdown -RepoRoot $repoRoot -Summary $summary
 
 if (-not [string]::IsNullOrWhiteSpace($resolvedReleaseSummaryPath)) {
@@ -651,7 +651,7 @@ if (-not [string]::IsNullOrWhiteSpace($resolvedReleaseSummaryPath)) {
     Set-ProjectTemplateSmokePropertyValue -Object $projectTemplateSmokeSummary -Name "visual_review_undetermined_count" -Value $visualReviewUndeterminedCount
     Set-ProjectTemplateSmokePropertyValue -Object $projectTemplateSmokeSummary -Name "overall_status" -Value $overallStatus
 
-    ($releaseSummary | ConvertTo-Json -Depth 12) | Set-Content -LiteralPath $resolvedReleaseSummaryPath -Encoding UTF8
+    ($releaseSummary | ConvertTo-Json -Depth 32 -WarningAction Stop) | Set-Content -LiteralPath $resolvedReleaseSummaryPath -Encoding UTF8
 
     $releaseFinalReviewPath = Join-Path (Split-Path -Parent $resolvedReleaseSummaryPath) "final_review.md"
     $releaseFinalReviewContent = New-ReleaseCandidateFinalReviewContent `

@@ -702,3 +702,37 @@ TEST_CASE("document PDF adapter preserves inline RGBA PNG images for PDFio") {
     CHECK_FALSE(std::filesystem::exists(image.source_path));
     CHECK_NE(pdf_bytes.find("/XObject<</Im1"), std::string::npos);
 }
+
+TEST_CASE("Identical DOCX image names in two live PDF layouts stay independent") {
+    using namespace featherdoc::pdf;
+    PdfDocumentAdapterOptions options;
+    options.use_system_font_fallbacks = false;
+    options.render_inline_images = true;
+    const auto image_path = std::filesystem::path{"parallel-image.png"};
+    const auto layout_for = [&](const std::string &bytes) {
+        write_binary_file(image_path, bytes);
+        featherdoc::Document doc;
+        REQUIRE_FALSE(doc.create_empty());
+        REQUIRE(doc.append_image(image_path, 20U, 10U));
+        return layout_document_paragraphs(doc, options);
+    };
+    const auto first = layout_for(tiny_png_data());
+    const auto second = layout_for(tiny_rgba_png_data());
+    std::filesystem::remove(image_path);
+    REQUIRE_EQ(first.pages.size(), 1U);
+    REQUIRE_EQ(second.pages.size(), 1U);
+    REQUIRE_EQ(first.pages.front().images.size(), 1U);
+    REQUIRE_EQ(second.pages.front().images.size(), 1U);
+    const auto &a = first.pages.front().images.front().source_path;
+    const auto &b = second.pages.front().images.front().source_path;
+    CHECK_NE(a, b);
+    CHECK_EQ(read_binary_file(a), tiny_png_data());
+    CHECK_EQ(read_binary_file(b), tiny_rgba_png_data());
+    REQUIRE(write_pdfio_document("parallel-first.pdf", first).success);
+    CHECK_FALSE(std::filesystem::exists(a));
+    CHECK_EQ(read_binary_file(b), tiny_rgba_png_data());
+    REQUIRE(write_pdfio_document("parallel-second.pdf", second).success);
+    CHECK_FALSE(std::filesystem::exists(b));
+    std::filesystem::remove("parallel-first.pdf");
+    std::filesystem::remove("parallel-second.pdf");
+}

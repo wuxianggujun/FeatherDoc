@@ -237,6 +237,7 @@ New-CleanDirectory -Path $stagingRoot
 
 Write-Step "Staging install prefix"
 Copy-PathTree -Source $resolvedInstallPrefix -Destination $stageInstallRoot
+Assert-CoreInstallTree -Root $stageInstallRoot
 New-Item -ItemType Directory -Path $stageInstallGalleryDir -Force | Out-Null
 New-Item -ItemType Directory -Path $stageGalleryRoot -Force | Out-Null
 

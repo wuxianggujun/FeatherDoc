@@ -1,0 +1,76 @@
+include_guard(GLOBAL)
+
+set(FEATHERDOC_PDFIO_VERSION "v1.6.3" CACHE STRING
+    "PDFio git tag or commit used by the experimental PDF writer module")
+set(FEATHERDOC_PDFIO_SOURCE_DIR "" CACHE PATH
+    "Local PDFio checkout. Downloads require FEATHERDOC_FETCH_PDFIO=ON.")
+option(FEATHERDOC_FETCH_PDFIO
+    "Download PDFio when FEATHERDOC_PDFIO_SOURCE_DIR is not provided" OFF)
+
+function(featherdoc_add_pdfio_object_library target_name)
+    set(pdfio_source_dir "${FEATHERDOC_PDFIO_SOURCE_DIR}")
+
+    if(pdfio_source_dir STREQUAL "")
+        if(NOT FEATHERDOC_FETCH_PDFIO)
+            message(FATAL_ERROR
+                "FEATHERDOC_BUILD_PDF requires PDFio. Set "
+                "FEATHERDOC_PDFIO_SOURCE_DIR or enable FEATHERDOC_FETCH_PDFIO.")
+        endif()
+
+        include(FetchContent)
+        FetchContent_Declare(
+            featherdoc_pdfio
+            GIT_REPOSITORY https://github.com/michaelrsweet/pdfio.git
+            GIT_TAG ${FEATHERDOC_PDFIO_VERSION}
+            # FeatherDoc owns the PDFio object-library definition below.  A
+            # deliberately absent subdirectory lets MakeAvailable perform
+            # only download/update/populate without adding PDFio's targets.
+            SOURCE_SUBDIR featherdoc-fetch-only
+        )
+        FetchContent_MakeAvailable(featherdoc_pdfio)
+        set(pdfio_source_dir "${featherdoc_pdfio_SOURCE_DIR}")
+    endif()
+
+    if(NOT EXISTS "${pdfio_source_dir}/pdfio.h")
+        message(FATAL_ERROR
+            "PDFio source directory does not contain pdfio.h: ${pdfio_source_dir}")
+    endif()
+
+    add_library(${target_name} OBJECT
+        "${pdfio_source_dir}/pdfio-aes.c"
+        "${pdfio_source_dir}/pdfio-array.c"
+        "${pdfio_source_dir}/pdfio-common.c"
+        "${pdfio_source_dir}/pdfio-content.c"
+        "${pdfio_source_dir}/pdfio-crypto.c"
+        "${pdfio_source_dir}/pdfio-dict.c"
+        "${pdfio_source_dir}/pdfio-file.c"
+        "${pdfio_source_dir}/pdfio-md5.c"
+        "${pdfio_source_dir}/pdfio-object.c"
+        "${pdfio_source_dir}/pdfio-page.c"
+        "${pdfio_source_dir}/pdfio-rc4.c"
+        "${pdfio_source_dir}/pdfio-sha256.c"
+        "${pdfio_source_dir}/pdfio-stream.c"
+        "${pdfio_source_dir}/pdfio-string.c"
+        "${pdfio_source_dir}/pdfio-token.c"
+        "${pdfio_source_dir}/pdfio-value.c"
+        "${pdfio_source_dir}/ttf.c"
+    )
+
+    target_compile_features(${target_name} PRIVATE c_std_99)
+    target_include_directories(${target_name}
+        PUBLIC
+            "$<BUILD_INTERFACE:${pdfio_source_dir}>"
+    )
+    set_target_properties(${target_name} PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+    )
+
+    if(MSVC)
+        target_compile_definitions(${target_name} PRIVATE _CRT_SECURE_NO_WARNINGS)
+        target_compile_options(${target_name} PRIVATE /W3)
+    else()
+        target_compile_options(${target_name} PRIVATE -w)
+    endif()
+
+    set(FEATHERDOC_RESOLVED_PDFIO_SOURCE_DIR "${pdfio_source_dir}" PARENT_SCOPE)
+endfunction()

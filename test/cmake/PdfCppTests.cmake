@@ -1,4 +1,10 @@
 if(TARGET FeatherDocPdf)
+    add_test(NAME pdf_harfbuzz_package
+        COMMAND "${CMAKE_COMMAND}" -G "${CMAKE_GENERATOR}"
+            -S "${CMAKE_CURRENT_LIST_DIR}/harfbuzz_package"
+            -B "${CMAKE_CURRENT_BINARY_DIR}/harfbuzz_package")
+    featherdoc_set_test_labels(pdf_harfbuzz_package core smoke pdf)
+
     featherdoc_add_cpp_test(
         pdf_font_resolver_tests
         pdf_font_resolver
@@ -24,7 +30,8 @@ if(TARGET FeatherDocPdf)
         pdf_text_metrics
         pdf_text_metrics_tests.cpp
     )
-    target_link_libraries(pdf_text_metrics_tests PRIVATE FeatherDoc::Pdf)
+    find_package(Threads REQUIRED)
+    target_link_libraries(pdf_text_metrics_tests PRIVATE FeatherDoc::Pdf Threads::Threads)
     featherdoc_set_test_labels(pdf_text_metrics core smoke pdf)
     if(NOT FEATHERDOC_PDF_TEST_ENVIRONMENT STREQUAL "")
         set_tests_properties(pdf_text_metrics PROPERTIES
@@ -80,26 +87,6 @@ if(TARGET FeatherDocPdf)
             ENVIRONMENT "${FEATHERDOC_PDF_TEST_ENVIRONMENT}")
     endif()
 
-    if(TARGET FeatherDocPdfImport)
-        set(FEATHERDOC_PDF_CLI_IMPORT_FIXTURE_DIR
-            "${CMAKE_CURRENT_BINARY_DIR}/pdf-fixtures")
-        file(MAKE_DIRECTORY "${FEATHERDOC_PDF_CLI_IMPORT_FIXTURE_DIR}")
-        foreach(pdf_cli_import_fixture IN ITEMS
-            featherdoc-adapter-cjk-roundtrip.pdf
-            featherdoc-adapter-table-roundtrip.pdf
-        )
-            set(pdf_cli_import_fixture_source
-                "${PROJECT_SOURCE_DIR}/${pdf_cli_import_fixture}")
-            if(EXISTS "${pdf_cli_import_fixture_source}")
-                configure_file(
-                    "${pdf_cli_import_fixture_source}"
-                    "${FEATHERDOC_PDF_CLI_IMPORT_FIXTURE_DIR}/${pdf_cli_import_fixture}"
-                    COPYONLY
-                )
-            endif()
-        endforeach()
-    endif()
-
     if(TARGET featherdoc_cli)
         featherdoc_add_cpp_test(
             pdf_cli_export_tests
@@ -111,6 +98,8 @@ if(TARGET FeatherDocPdf)
             PRIVATE ${PROJECT_SOURCE_DIR}/cli
         )
         add_dependencies(pdf_cli_export_tests featherdoc_cli)
+        target_compile_definitions(pdf_cli_export_tests PRIVATE
+            FEATHERDOC_TEST_CLI_PATH="$<TARGET_FILE:featherdoc_cli>")
         if(TARGET FeatherDocPdfImport)
             target_compile_definitions(
                 pdf_cli_export_tests
@@ -147,6 +136,8 @@ if(TARGET FeatherDocPdf)
             PRIVATE FeatherDoc::Pdf
         )
         add_dependencies(pdf_cli_import_tests featherdoc_cli)
+        target_compile_definitions(pdf_cli_import_tests PRIVATE
+            FEATHERDOC_TEST_CLI_PATH="$<TARGET_FILE:featherdoc_cli>")
         featherdoc_set_test_labels(pdf_cli_import cli smoke pdf import)
         set_tests_properties(pdf_cli_import PROPERTIES
             RESOURCE_LOCK pdf_cli_import_fixtures
@@ -184,12 +175,6 @@ if(TARGET FeatherDocPdf)
                 ENVIRONMENT "${FEATHERDOC_PDF_TEST_ENVIRONMENT}")
             set_tests_properties(pdf_cli_import_threshold PROPERTIES
                 ENVIRONMENT "${FEATHERDOC_PDF_TEST_ENVIRONMENT}")
-        endif()
-        if(TARGET pdf_document_adapter_font_tests)
-            set_tests_properties(pdf_cli_import PROPERTIES
-                DEPENDS pdf_document_adapter_font)
-            set_tests_properties(pdf_cli_import_threshold PROPERTIES
-                DEPENDS pdf_document_adapter_font)
         endif()
     endif()
 endif()

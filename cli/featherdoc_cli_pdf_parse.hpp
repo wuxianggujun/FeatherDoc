@@ -42,4 +42,8 @@ struct import_pdf_options {
     const std::vector<std::string_view> &arguments, std::size_t start_index,
     import_pdf_options &options, std::string &error_message) -> bool;
 
+[[nodiscard]] bool validate_pdf_output_paths(
+    const std::filesystem::path &input, const std::filesystem::path &output,
+    const std::optional<std::filesystem::path> &summary, std::string &error);
+
 } // namespace featherdoc_cli

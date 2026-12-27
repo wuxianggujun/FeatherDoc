@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 
 project(
     FeatherDoc
@@ -89,23 +89,6 @@ set(FEATHERDOC_DETAIL_HEADERS
     "${CMAKE_CURRENT_SOURCE_DIR}/include/featherdoc/detail/path.hpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/featherdoc/detail/utf8.hpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/featherdoc/detail/xml_handle.hpp"
-)
-set(PDF_COMMON_HEADERS
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/featherdoc/pdf/pdf_glyph_run.hpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/featherdoc/pdf/pdf_interfaces.hpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/featherdoc/pdf/pdf_layout.hpp"
-)
-set(PDF_WRITER_HEADERS
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/featherdoc/pdf/pdf_document_adapter.hpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/featherdoc/pdf/pdf_font_resolver.hpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/featherdoc/pdf/pdf_font_subset.hpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/featherdoc/pdf/pdf_text_metrics.hpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/featherdoc/pdf/pdf_text_shaper.hpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/featherdoc/pdf/pdf_writer.hpp"
-)
-set(PDF_IMPORT_HEADERS
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/featherdoc/pdf/pdf_document_importer.hpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/featherdoc/pdf/pdf_parser.hpp"
 )
 set(SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/constants.cpp"
@@ -210,30 +193,21 @@ else()
     target_compile_options(FeatherDoc PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/FeatherDocPdfTargets.cmake")
+# The in-tree CLI and tests need to see the optional imported dependency targets.
+# Keep this compatibility entry point in the same CMake directory scope.
+if(FEATHERDOC_BUILD_PDF OR FEATHERDOC_BUILD_PDF_IMPORT)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/pdf/cmake/FeatherDocPdfTargets.cmake")
+        message(FATAL_ERROR
+            "The requested PDF extension is absent. Provide the pdf/ sources "
+            "or disable FEATHERDOC_BUILD_PDF and FEATHERDOC_BUILD_PDF_IMPORT.")
+    endif()
+    include("${CMAKE_CURRENT_SOURCE_DIR}/pdf/cmake/FeatherDocPdfTargets.cmake")
+endif()
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/FeatherDocSamples.cmake")
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/FeatherDocCli.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/FeatherDocFuzz.cmake")
-
-# Export the PDF writer only when every static dependency has a discoverable
-# package target. Bundled/fallback dependencies remain valid for build-tree
-# development but must not create a non-relocatable installed component.
-set(FEATHERDOC_INSTALLS_PDF OFF)
-set(FEATHERDOC_INSTALLS_PDF_IMPORT OFF)
-if(FEATHERDOC_BUILD_PDF AND FEATHERDOC_PDF_WRITER_PACKAGES_AVAILABLE)
-    set(FEATHERDOC_INSTALLS_PDF ON)
-elseif(FEATHERDOC_BUILD_PDF)
-    message(STATUS
-        "FeatherDoc::Pdf is buildable but will not be installed because "
-        "its package dependencies are not externally discoverable.")
-endif()
-if(FEATHERDOC_BUILD_PDF_IMPORT AND
-   DEFINED FEATHERDOC_RESOLVED_PDFIUM_PROVIDER AND
-   FEATHERDOC_RESOLVED_PDFIUM_PROVIDER STREQUAL "package")
-    set(FEATHERDOC_INSTALLS_PDF_IMPORT ON)
-endif()
 
 configure_package_config_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/FeatherDocConfig.cmake.in"
@@ -257,27 +231,6 @@ install(
     INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
 
-if(FEATHERDOC_INSTALLS_PDF)
-    install(
-        TARGETS FeatherDocPdf
-        EXPORT FeatherDocTargets
-        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-        INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-    )
-endif()
-
-if(FEATHERDOC_INSTALLS_PDF_IMPORT)
-    install(
-        TARGETS FeatherDocPdfImport
-        EXPORT FeatherDocTargets
-        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-    )
-endif()
-
 install(
     EXPORT FeatherDocTargets
     NAMESPACE FeatherDoc::
@@ -298,35 +251,6 @@ install(
     FILES ${FEATHERDOC_DETAIL_HEADERS}
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/featherdoc/detail
 )
-
-if(FEATHERDOC_INSTALLS_PDF OR FEATHERDOC_INSTALLS_PDF_IMPORT)
-    install(
-        FILES ${PDF_COMMON_HEADERS}
-        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/featherdoc/pdf
-    )
-endif()
-
-if(FEATHERDOC_INSTALLS_PDF)
-    install(
-        FILES ${PDF_WRITER_HEADERS}
-        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/featherdoc/pdf
-    )
-
-    install(
-        FILES
-            "${FEATHERDOC_RESOLVED_PDFIO_SOURCE_DIR}/LICENSE"
-            "${FEATHERDOC_RESOLVED_PDFIO_SOURCE_DIR}/NOTICE"
-        DESTINATION "${FEATHERDOC_INSTALL_DATADIR}/thirdparty/pdfio"
-            OPTIONAL
-    )
-endif()
-
-if(FEATHERDOC_INSTALLS_PDF_IMPORT)
-    install(
-        FILES ${PDF_IMPORT_HEADERS}
-        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/featherdoc/pdf
-    )
-endif()
 
 install(
     FILES ${PUGIXML_HEADERS}
@@ -373,18 +297,6 @@ install(
         "${CMAKE_CURRENT_SOURCE_DIR}/docs/changelog_archive_1.9.0.md"
         "${CMAKE_CURRENT_SOURCE_DIR}/docs/changelog_archive_1.8.0_and_earlier.md"
     DESTINATION "${FEATHERDOC_INSTALL_DATADIR}/docs"
-)
-
-install(
-    FILES
-        "${CMAKE_CURRENT_SOURCE_DIR}/docs/en/api/pdf_workflow.rst"
-    DESTINATION "${FEATHERDOC_INSTALL_DATADIR}/docs/en/api"
-)
-
-install(
-    FILES
-        "${CMAKE_CURRENT_SOURCE_DIR}/docs/zh-CN/api/pdf_workflow.rst"
-    DESTINATION "${FEATHERDOC_INSTALL_DATADIR}/docs/zh-CN/api"
 )
 
 install(

@@ -184,6 +184,39 @@ TEST_CASE("footer template part can append an empty paragraph and populate it la
     fs::remove(target);
 }
 
+TEST_CASE("simple and complex field results preserve whitespace separately from instructions") {
+    const auto path = std::filesystem::current_path() / "field_space_roundtrip.docx";
+    featherdoc::Document doc(path);
+    REQUIRE_FALSE(doc.create_empty());
+    auto body = doc.body_template();
+    REQUIRE(body.append_field(" PAGE ", "  "));
+    REQUIRE(body.append_complex_field(" AUTHOR ", " Doe\t \r\nJane "));
+    REQUIRE_FALSE(doc.save());
+    const auto xml = read_test_docx_entry(path, test_document_xml_entry);
+    CHECK_NE(xml.find(R"(<w:t xml:space="preserve">  </w:t>)"), std::string::npos);
+    CHECK_NE(xml.find("<w:tab"), std::string::npos);
+    CHECK_NE(xml.find("<w:br"), std::string::npos);
+
+    featherdoc::Document reopened(path);
+    REQUIRE_FALSE(reopened.open());
+    const auto fields = reopened.body_template().list_fields();
+    REQUIRE_EQ(fields.size(), 2U);
+    CHECK_EQ(fields[0].result_text, "  ");
+    CHECK_EQ(fields[1].instruction, " AUTHOR ");
+    CHECK_EQ(fields[1].result_text, " Doe\t \nJane ");
+
+    auto edited = reopened.body_template();
+    REQUIRE(edited.replace_field(0U, " TITLE ", " A\t\t \rB "));
+    REQUIRE_FALSE(reopened.save());
+    featherdoc::Document check(path);
+    REQUIRE_FALSE(check.open());
+    const auto updated = check.body_template().list_fields();
+    REQUIRE_EQ(updated.size(), 2U);
+    CHECK_EQ(updated[0].result_text, " A\t\t \nB ");
+    CHECK_EQ(updated[1].result_text, fields[1].result_text);
+    std::filesystem::remove(path);
+}
+
 TEST_CASE("header and footer template parts can append page number fields") {
     namespace fs = std::filesystem;
 
@@ -599,4 +632,46 @@ TEST_CASE("template parts can append captions and index fields") {
     CHECK_NE(document_xml.find("w:fldLock=\"true\""), std::string::npos);
 
     fs::remove(target);
+}
+
+TEST_CASE("Fields retain their indexes when one run contains several delimiters") {
+    const auto path = std::filesystem::current_path() / "field_packed_roundtrip.docx";
+    write_test_docx(path, R"(<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:body><w:p><w:r><w:t>before</w:t>
+<w:fldChar w:fldCharType="begin" w:dirty="true"/><w:instrText>PA</w:instrText><w:instrText>GE</w:instrText>
+<w:fldChar w:fldCharType="separate"/><w:t>1</w:t><w:tab/><w:t>2</w:t><w:fldChar w:fldCharType="end"/>
+<w:fldChar w:fldCharType="begin" w:fldLock="1"/><w:instrText>DATE</w:instrText>
+<w:fldChar w:fldCharType="separate"/><w:t>A</w:t><w:noBreakHyphen/><w:t>B</w:t><w:softHyphen/><w:t>C</w:t>
+<w:fldChar w:fldCharType="end"/><w:t>after</w:t></w:r>
+<w:fldSimple w:instr="TITLE"><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p>
+<w:p/><w:tbl><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl><w:sectPr/></w:body></w:document>)");
+    featherdoc::Document doc(path);
+    REQUIRE_FALSE(doc.open());
+    auto body = doc.body_template();
+    const auto before = body.list_fields();
+    REQUIRE_EQ(before.size(), 3U);
+    CHECK(before[0].dirty);
+    CHECK_EQ(before[0].instruction, "PAGE");
+    CHECK_EQ(before[0].result_text, "1\t2");
+    CHECK(before[1].locked);
+    CHECK_EQ(before[1].depth, 0U);
+    CHECK_EQ(before[1].instruction, "DATE");
+    CHECK_EQ(before[1].result_text, utf8_from_u8(u8"A\u2011B\u00adC"));
+    CHECK_FALSE(body.replace_field(1U, "AUTHOR", "wrong"));
+    REQUIRE(body.replace_field(2U, "AUTHOR", "Ada"));
+    REQUIRE(body.append_field("NUMPAGES", "3"));
+    REQUIRE_FALSE(doc.save());
+    const auto xml = read_test_docx_entry(path, test_document_xml_entry);
+    REQUIRE_NE(xml.find("NUMPAGES"), std::string::npos);
+    CHECK_LT(xml.find("</w:tbl>"), xml.find("NUMPAGES"));
+    CHECK_LT(xml.find("NUMPAGES"), xml.find("<w:sectPr"));
+    featherdoc::Document reopened(path);
+    REQUIRE_FALSE(reopened.open());
+    const auto after = reopened.body_template().list_fields();
+    REQUIRE_EQ(after.size(), 4U);
+    CHECK_EQ(after[1].result_text, before[1].result_text);
+    CHECK_EQ(after[2].instruction, "AUTHOR");
+    CHECK_EQ(after[2].result_text, "Ada");
+    CHECK_EQ(after[3].instruction, "NUMPAGES");
+    std::filesystem::remove(path);
 }

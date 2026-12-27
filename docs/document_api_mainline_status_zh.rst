@@ -370,7 +370,7 @@ Word、LibreOffice、浏览器或 PDF 渲染。结论是：PDF 分支里的核�
    ``scripts/run_pdf_visual_release_gate.ps1`` 中的 ``cjk-copy-search`` 链路。
 2. CLI CJK PDF export 覆盖：``test/pdf_cli_export_tests.cpp`` 中已覆盖
    ``--cjk-font-file``、字体子集开关和显式 CJK 字体导出路径。
-3. East Asia / CJK 字体 fallback：``src/pdf/pdf_font_resolver.cpp`` 已包含 FreeType
+3. East Asia / CJK 字体 fallback：``pdf/src/pdf_font_resolver.cpp`` 已包含 FreeType
    字形检查、Unicode prefix 到 East Asia / CJK 字体链路的 fallback，以及日文假名、
    韩文音节和东亚兼容符号识别。
 4. CJK bullet / East Asia 字体回退契约：``test/pdf_font_resolver_tests.cpp`` 与

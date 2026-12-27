@@ -44,12 +44,19 @@ auto tiny_png_data() -> std::string {
             sizeof(tiny_png_bytes)};
 }
 
-void add_header_footer_placeholder_fixture(const fs::path &path) {
+void create_header_footer_placeholder_fixture(const fs::path &path) {
+    remove_if_exists(path);
     featherdoc::Document document(path);
-    REQUIRE_FALSE(document.open());
+    REQUIRE_FALSE(document.create_empty());
 
-    for (std::size_t section_index = 0U; section_index < document.section_count();
-         ++section_index) {
+    REQUIRE(document.paragraphs().set_text("First page"));
+    REQUIRE(document.append_section(false));
+    append_body_paragraph(document, "Second page");
+    REQUIRE(document.append_section(false));
+    append_body_paragraph(document, "Third page");
+    REQUIRE_EQ(document.section_count(), 3U);
+
+    for (std::size_t section_index = 0U; section_index < 3U; ++section_index) {
         auto header = document.ensure_section_header_paragraphs(section_index);
         REQUIRE(header.has_next());
         CHECK(header.set_text("Header page {{page}} of {{total_pages}}"));
@@ -413,8 +420,7 @@ TEST_CASE("cli export-pdf expands header and footer page placeholders") {
     remove_if_exists(json_output);
     remove_if_exists(summary_json);
 
-    create_cli_fixture(source);
-    add_header_footer_placeholder_fixture(source);
+    create_header_footer_placeholder_fixture(source);
 
     CHECK_EQ(run_cli({"export-pdf",
                       source.string(),

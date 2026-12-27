@@ -420,8 +420,17 @@ if(BUILD_CLI)
     endif()
     featherdoc_copy_runtime_dlls(featherdoc_cli)
 
-    install(
-        TARGETS featherdoc_cli
-        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-    )
+    # A PDF-enabled binary can require the optional DLLs. Keep it out of Core.
+    if(FEATHERDOC_BUILD_PDF OR FEATHERDOC_BUILD_PDF_IMPORT)
+        # A mixed CLI is only usable when both selected directions ship.
+        if((NOT FEATHERDOC_BUILD_PDF OR FEATHERDOC_INSTALLS_PDF) AND
+           (NOT FEATHERDOC_BUILD_PDF_IMPORT OR FEATHERDOC_INSTALLS_PDF_IMPORT))
+            install(TARGETS featherdoc_cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+                COMPONENT FeatherDocPdf EXCLUDE_FROM_ALL)
+        else()
+            message(STATUS "Skipping CLI installation because a linked PDF module is build-tree only.")
+        endif()
+    else()
+        install(TARGETS featherdoc_cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    endif()
 endif()

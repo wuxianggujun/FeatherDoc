@@ -38,6 +38,8 @@ $visualGatePath = Join-Path $resolvedRepoRoot "scripts\run_pdf_visual_release_ga
 $cliExportTestText = Get-Content -Raw -LiteralPath $cliExportTestPath
 $cliTestsText = Get-Content -Raw -LiteralPath $cliTestsPath
 $cliPdfDisabledTestsText = Get-Content -Raw -LiteralPath $cliPdfDisabledTestsPath
+$cmakeTextParts += Get-Content -Raw -Encoding UTF8 -LiteralPath (
+    Join-Path $resolvedRepoRoot "cmake\FeatherDocRuntimeDlls.cmake")
 $cmakeText = $cmakeTextParts -join "`n"
 $visualGateText = Get-Content -Raw -LiteralPath $visualGatePath
 
@@ -60,10 +62,9 @@ Assert-ContainsText -Text $cliExportTestText -ExpectedText "assert_pdfium_can_re
 Assert-ContainsText -Text $cliExportTestText -ExpectedText "assert_pdfium_can_read(output" `
     -Message "CLI PDF export tests should keep PDFium readback for explicit CJK output."
 
-Assert-ContainsText -Text $cliPdfDisabledTestsText -ExpectedText "cli export-pdf reports disabled pdf support" `
-    -Message "CLI tests should keep the disabled PDF support diagnostic."
-Assert-ContainsText -Text $cliPdfDisabledTestsText -ExpectedText "PDF export requires configuring with -DFEATHERDOC_BUILD_PDF=ON" `
-    -Message "CLI tests should keep the PDF build flag diagnostic."
+foreach ($command in @("export-pdf", "import-pdf")) {
+    Assert-ContainsText -Text $cliPdfDisabledTestsText -ExpectedText "unknown command: $command" -Message "Missing disabled command check for $command."
+}
 
 Assert-ContainsText -Text $cmakeText -ExpectedText "pdf_cli_export_tests" `
     -Message "CMake should keep pdf_cli_export_tests registered."
@@ -73,8 +74,10 @@ Assert-ContainsText -Text $cmakeText -ExpectedText "featherdoc_set_test_labels(p
     -Message "CMake should keep cli/smoke/pdf labels for the PDF export CLI test."
 Assert-ContainsText -Text $cmakeText -ExpectedText "FEATHERDOC_BUILD_PDF_IMPORT=1" `
     -Message "CMake should keep PDF-enabled CLI compile coverage."
-Assert-ContainsText -Text $cmakeText -ExpectedText 'CMAKE_BUILD_TYPE STREQUAL "Debug"' `
-    -Message "CMake should keep Debug PDF test runtime DLL resolution."
+Assert-ContainsText -Text $cmakeText -ExpectedText 'featherdoc_collect_writer_runtime_dlls(runtime_dlls "${config}")' `
+    -Message "CMake should select PDF runtime DLLs for each multi-config build configuration."
+Assert-ContainsText -Text $cmakeText -ExpectedText 'if(config_upper STREQUAL "DEBUG")' `
+    -Message "CMake should keep configuration-specific Debug PDF runtime DLL resolution."
 Assert-ContainsText -Text $cmakeText -ExpectedText "PNG_LIBRARY_DEBUG PNG_LIBRARY_RELEASE PNG_LIBRARY" `
     -Message "CMake should prefer Debug PNG runtime libraries for Debug PDF tests."
 Assert-ContainsText -Text $cmakeText -ExpectedText "FREETYPE_LIBRARY_DEBUG" `

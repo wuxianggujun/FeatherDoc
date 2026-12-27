@@ -36,6 +36,11 @@ auto run_export_pdf_command(std::string_view command,
     }
 
     const auto input_path = featherdoc::detail::path_from_utf8(arguments[1]);
+    if (!validate_pdf_output_paths(input_path, *options.output_path,
+                                   options.summary_json_path, error_message)) {
+        print_parse_error(command, error_message, json_output);
+        return 2;
+    }
     if (!open_document(input_path, doc, command, options.json_output)) {
         return 1;
     }

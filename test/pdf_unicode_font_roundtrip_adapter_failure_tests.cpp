@@ -1,5 +1,7 @@
 #include "pdf_unicode_font_roundtrip_test_support.hpp"
 
+#include <featherdoc/detail/path.hpp>
+
 TEST_CASE("PDFio falls back for document adapter RTL shaped runs") {
     const auto font_path = find_latin_font();
     if (font_path.empty()) {
@@ -101,7 +103,8 @@ TEST_CASE("PDFio reports a missing Unicode font path") {
     CHECK_FALSE(write_result.success);
     CHECK_NE(write_result.error_message.find("Unable to create PDF font"),
              std::string::npos);
-    CHECK_NE(write_result.error_message.find(missing_font_path.string()),
+    CHECK_NE(write_result.error_message.find(
+                 featherdoc::detail::path_to_utf8(missing_font_path)),
              std::string::npos);
 }
 
@@ -181,6 +184,7 @@ TEST_CASE("PDFio reports a corrupt Unicode font file") {
     CHECK_FALSE(write_result.success);
     CHECK_NE(write_result.error_message.find("Unable to create PDF font"),
              std::string::npos);
-    CHECK_NE(write_result.error_message.find(corrupt_font_path.string()),
+    CHECK_NE(write_result.error_message.find(
+                 featherdoc::detail::path_to_utf8(corrupt_font_path)),
              std::string::npos);
 }

@@ -13,8 +13,8 @@ Paragraph 和 Run
 编辑文本 run 或段落布局时，可以从这里开始：
 
 * 替换整个段落：调用 ``Paragraph::set_text(...)``。
-* 在段落里追加带样式文本：调用 ``add_run(...)``，再设置 run 字体、颜色、
-  语言或文字方向元数据。
+* 用 ``add_run(...)`` 追加带样式的文本，再设置字体、语言或文字方向。
+  用 ``text_color()`` 读取当前文字颜色。
 * 插入相邻内容：使用 ``insert_paragraph_before(...)``、
   ``insert_paragraph_after(...)``、``insert_run_before(...)`` 或
   ``insert_run_after(...)``。
@@ -34,8 +34,8 @@ Paragraph 和 Run
      - 成功含义
      - 失败或无变化含义
    * - ``bool``
-     - ``true`` 表示当前段落或 run 的 XML 节点已修改。
-     - ``false`` 表示当前节点缺失、不支持，或没有发生变化。
+     - ``true`` 表示操作成功。写入相同文本也可以成功。
+     - ``false`` 可能表示句柄无效、输入不受支持或修改失败。
    * - ``std::optional<T>``
      - 包含请求的格式、布局、语言或方向值。
      - 空值表示该属性未显式设置或无法解析。
@@ -57,6 +57,23 @@ Paragraph 和 Run
    auto value = paragraph.add_run(" approved", featherdoc::formatting_flag::bold);
    value.set_font_family("Aptos");
    paragraph.set_alignment(featherdoc::paragraph_alignment::center);
+
+空格、制表符和换行
+------------------
+
+以下读写行为适用于尚未发布的开发版。调用 ``run.set_text("A\t  \r\nB")`` 后，
+用 ``run.get_text()`` 读到的是 ``"A\t  \nB"``。保存并重新打开文件后，两个空格仍然保留。
+
+* 文本片段首尾有空格时会写入 ``xml:space="preserve"``。单独存放空格的文本节点
+  也会保留，编辑相邻 run 不会把两侧的单词连在一起。
+* 制表符写为 ``w:r/w:tab``。段落属性里的制表位只影响排版。
+* CR、LF 或 CRLF 各写为一个段内换行 ``w:br``，读回时统一为 ``\n``。
+  另起一段请用 ``insert_paragraph_after(...)``。
+
+替换前请确认范围。``Run::set_text(...)`` 保留 run 属性 ``w:rPr``，替换其余所有子节点，
+包括同一 run 中的图片或字段标记。需要沿用文字格式时，请选中只含普通文本的 run。
+``Paragraph::set_text(...)`` 保留段落属性 ``w:pPr``，替换其余全部内容，包括原有 run
+及其格式。成功后请从段落重新获取 run。
 
 类型化签名导读
 --------------

@@ -522,8 +522,9 @@ std::error_code Document::open(const document_open_options &options) {
 
     // Keep zip-owned buffers on the zip side to avoid allocator/ABI mismatches
     // when FeatherDoc is consumed through shared-library boundaries.
-    const auto parse_result =
-        this->document.load_buffer(document_buffer.get(), bufsize);
+    const auto parse_result = this->document.load_buffer(
+        document_buffer.get(), bufsize,
+        featherdoc::detail::wordprocessingml_text_parse_options);
     document_buffer.reset();
 
     if (!parse_result) {

@@ -148,7 +148,7 @@ auto run_replace_content_control_table_command(
                    : selected.part
                          .replace_content_control_with_table_rows_by_alias(
                              *options.alias, rows));
-    if (replaced == 0U) {
+    if (replaced == 0U || doc.last_error().code) {
         if (const auto &error_info = doc.last_error(); error_info.code) {
             report_document_error(command, "mutate", error_info,
                                   options.json_output);

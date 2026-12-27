@@ -2,8 +2,6 @@
 #include "xml_document_clone_helpers.hpp"
 #include "xml_namespace_helpers.hpp"
 
-#include <cctype>
-#include <cstring>
 #include <new>
 #include <string>
 #include <unordered_set>
@@ -11,57 +9,54 @@
 namespace featherdoc::detail {
 namespace {
 
-auto should_preserve_xml_space(const char *text) -> bool {
-    if (text == nullptr || *text == '\0') {
-        return false;
-    }
-
-    const auto text_length = std::strlen(text);
-    return std::isspace(static_cast<unsigned char>(text[0])) != 0 ||
-           std::isspace(static_cast<unsigned char>(text[text_length - 1])) != 0;
-}
-
 auto node_has_attributes(pugi::xml_node node) -> bool {
     return node.first_attribute() != pugi::xml_attribute{};
 }
 
-auto append_plain_text_node(pugi::xml_node run, std::string_view text) -> bool {
-    auto text_node = checked_append_xml_element(run, "w:t");
+auto append_text_segment(pugi::xml_node run, const char *text_element,
+                         std::string_view text) -> bool {
+    auto text_node = checked_append_xml_element(run, text_element);
     if (text_node == pugi::xml_node{}) {
         return false;
     }
 
-    const std::string text_buffer{text};
-    return update_xml_space_attribute(text_node, text_buffer.c_str()) &&
-           text_node.text().set(text_buffer.c_str());
+    // Tabs and line endings have already been split into their own elements.
+    if ((text.starts_with(' ') || text.ends_with(' ')) &&
+        !checked_append_xml_attribute(text_node, "xml:space", "preserve")) {
+        return false;
+    }
+    return text_node.text().set(text.empty() ? "" : text.data(), text.size());
 }
 
-auto append_plain_text_run_content(pugi::xml_node run, std::string_view text)
-    -> bool {
+} // namespace
+
+bool append_run_text_content(pugi::xml_node run, std::string_view text,
+                             const char *text_element) {
     if (run == pugi::xml_node{}) {
         return false;
     }
 
     if (text.empty()) {
-        return append_plain_text_node(run, {});
+        return append_text_segment(run, text_element, {});
     }
 
     std::size_t segment_start = 0U;
     std::size_t offset = 0U;
     while (offset < text.size()) {
         const auto current = text[offset];
-        if (current != '\n' && current != '\r') {
+        if (current != '\n' && current != '\r' && current != '\t') {
             ++offset;
             continue;
         }
 
         if (offset > segment_start &&
-            !append_plain_text_node(
-                run, text.substr(segment_start, offset - segment_start))) {
+            !append_text_segment(run, text_element,
+                                 text.substr(segment_start, offset - segment_start))) {
             return false;
         }
 
-        if (checked_append_xml_element(run, "w:br") == pugi::xml_node{}) {
+        const auto *control = current == '\t' ? "w:tab" : "w:br";
+        if (checked_append_xml_element(run, control) == pugi::xml_node{}) {
             return false;
         }
 
@@ -75,11 +70,13 @@ auto append_plain_text_run_content(pugi::xml_node run, std::string_view text)
     }
 
     if (segment_start < text.size()) {
-        return append_plain_text_node(run, text.substr(segment_start));
+        return append_text_segment(run, text_element, text.substr(segment_start));
     }
 
     return true;
 }
+
+namespace {
 
 auto contains_only_xml_whitespace(std::string_view text) -> bool {
     for (const auto character : text) {
@@ -552,22 +549,25 @@ bool package_relationships_document_is_invalid(
            package_relationships_document_state::invalid;
 }
 
-bool update_xml_space_attribute(pugi::xml_node text_node, const char *text) {
-    if (text_node == pugi::xml_node{}) {
-        return false;
+std::optional<std::string_view> plain_text_fragment(pugi::xml_node node) {
+    const auto name = std::string_view{node.name()};
+    if (name == "w:t" || name == "w:delText") {
+        return node.text().get();
     }
-
-    if (should_preserve_xml_space(text)) {
-        auto xml_space = text_node.attribute("xml:space");
-        if (xml_space == pugi::xml_attribute{}) {
-            return checked_append_xml_attribute(text_node, "xml:space",
-                                                "preserve");
-        }
-        return xml_space.set_value("preserve");
+    if (name == "w:noBreakHyphen") {
+        return "\xE2\x80\x91"; // U+2011
     }
-
-    (void)text_node.remove_attribute("xml:space");
-    return true;
+    if (name == "w:softHyphen") {
+        return "\xC2\xAD"; // U+00AD
+    }
+    // w:pPr/w:tabs/w:tab describes a tab stop, not a character in the text.
+    if (name == "w:tab" && std::string_view{node.parent().name()} == "w:r") {
+        return "\t";
+    }
+    if (name == "w:br" || name == "w:cr") {
+        return "\n";
+    }
+    return std::nullopt;
 }
 
 void append_plain_text_from_xml(std::string &text, pugi::xml_node node) {
@@ -576,20 +576,11 @@ void append_plain_text_from_xml(std::string &text, pugi::xml_node node) {
     }
 
     for (auto current = node.first_child(); current != pugi::xml_node{};) {
-        const auto name = std::string_view{current.name()};
-        auto descend_into_children = true;
-        if (name == "w:t" || name == "w:delText") {
-            text += current.text().get();
-            descend_into_children = false;
-        } else if (name == "w:tab") {
-            text.push_back('\t');
-            descend_into_children = false;
-        } else if (name == "w:br" || name == "w:cr") {
-            text.push_back('\n');
-            descend_into_children = false;
+        const auto fragment = plain_text_fragment(current);
+        if (fragment) {
+            text += *fragment;
         }
-
-        current = next_xml_node_preorder(node, current, descend_into_children);
+        current = next_xml_node_preorder(node, current, !fragment.has_value());
     }
 }
 
@@ -727,7 +718,7 @@ bool set_plain_text_run_content(pugi::xml_node run, std::string_view text) {
     }
 
     try {
-        if (!append_plain_text_run_content(prepared_run, text)) {
+        if (!append_run_text_content(prepared_run, text)) {
             (void)parent.remove_child(prepared_run);
             return false;
         }
@@ -846,7 +837,7 @@ pugi::xml_node insert_formatted_text_run(
             !append_property_with_value("w:shadow", "true")) {
             return rollback();
         }
-        if (!append_plain_text_run_content(run, text)) {
+        if (!append_run_text_content(run, text)) {
             return rollback();
         }
     } catch (const std::bad_alloc &) {

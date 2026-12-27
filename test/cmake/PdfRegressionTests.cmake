@@ -92,7 +92,9 @@ if(TARGET FeatherDocPdf AND TARGET FeatherDocPdfImport)
                 string(JSON sample_expected_text GET
                     "${FEATHERDOC_PDF_REGRESSION_JSON}" samples
                     ${sample_index} expected_text ${text_index})
-                list(APPEND sample_command --expect-text "${sample_expected_text}")
+                # Keep manifest text intact through Windows CTest command-line conversion.
+                string(HEX "${sample_expected_text}" sample_expected_text_hex)
+                list(APPEND sample_command --expect-text-hex "${sample_expected_text_hex}")
             endforeach()
         endif()
         if(sample_expected_image_count_error STREQUAL "NOTFOUND")

@@ -242,22 +242,24 @@
             ${PROJECT_SOURCE_DIR}
         )
 
-        add_test(
-            NAME
-            pdf_import_docs_contract
-            COMMAND
-            ${FEATHERDOC_POWERSHELL_TEST_COMMAND}
-            -ExecutionPolicy
-            Bypass
-            -File
-            ${CMAKE_CURRENT_SOURCE_DIR}/pdf_import_docs_contract_test.ps1
-            -RepoRoot
-            ${PROJECT_SOURCE_DIR}
-        )
-        set_tests_properties(pdf_import_docs_contract
-            PROPERTIES
-                TIMEOUT 60
-                LABELS "pdf;docs;smoke")
+        if(EXISTS "${PROJECT_SOURCE_DIR}/pdf/CMakeLists.txt")
+            add_test(
+                NAME
+                pdf_import_docs_contract
+                COMMAND
+                ${FEATHERDOC_POWERSHELL_TEST_COMMAND}
+                -ExecutionPolicy
+                Bypass
+                -File
+                ${CMAKE_CURRENT_SOURCE_DIR}/pdf_import_docs_contract_test.ps1
+                -RepoRoot
+                ${PROJECT_SOURCE_DIR}
+            )
+            set_tests_properties(pdf_import_docs_contract
+                PROPERTIES
+                    TIMEOUT 60
+                    LABELS "pdf;docs;smoke")
+        endif()
 
         add_test(
             NAME
@@ -293,22 +295,30 @@
                 TIMEOUT 60
                 LABELS "pdf;ctest;smoke")
 
-        add_test(
-            NAME
-            pdf_bidi_line_layout_static_contract
-            COMMAND
-            ${FEATHERDOC_POWERSHELL_TEST_COMMAND}
-            -ExecutionPolicy
-            Bypass
-            -File
-            ${CMAKE_CURRENT_SOURCE_DIR}/pdf_bidi_line_layout_static_contract_test.ps1
-            -RepoRoot
-            ${PROJECT_SOURCE_DIR}
-        )
-        set_tests_properties(pdf_bidi_line_layout_static_contract
-            PROPERTIES
-                TIMEOUT 60
-                LABELS "pdf;layout;smoke")
+        add_test(NAME pdf_cli_cjk_export_static_contract
+            COMMAND ${FEATHERDOC_POWERSHELL_TEST_COMMAND} -File
+                ${CMAKE_CURRENT_SOURCE_DIR}/pdf_cli_cjk_export_static_contract_test.ps1
+                -RepoRoot ${PROJECT_SOURCE_DIR})
+        featherdoc_set_test_labels(pdf_cli_cjk_export_static_contract cli smoke pdf)
+
+        if(EXISTS "${PROJECT_SOURCE_DIR}/pdf/CMakeLists.txt")
+            add_test(
+                NAME
+                pdf_bidi_line_layout_static_contract
+                COMMAND
+                ${FEATHERDOC_POWERSHELL_TEST_COMMAND}
+                -ExecutionPolicy
+                Bypass
+                -File
+                ${CMAKE_CURRENT_SOURCE_DIR}/pdf_bidi_line_layout_static_contract_test.ps1
+                -RepoRoot
+                ${PROJECT_SOURCE_DIR}
+            )
+            set_tests_properties(pdf_bidi_line_layout_static_contract
+                PROPERTIES
+                    TIMEOUT 60
+                    LABELS "pdf;layout;smoke")
+        endif()
 
         add_test(
             NAME

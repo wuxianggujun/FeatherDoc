@@ -175,6 +175,21 @@ dimension detection cannot identify a supported image format.
      - ``image_index``: item from ``inline_images()``.
      - ``true`` when the inline drawing and related package part were removed.
 
+Extracting images to disk
+-------------------------
+
+``extract_inline_image()`` and ``extract_drawing_image()`` use the same file
+handling for the body, headers and footers. Choose a regular file or a new
+filename. The destination cannot be the document, a hard link to it, a
+symbolic link or a directory. To write through a symbolic link, pass the
+resolved file path explicitly.
+
+The operation writes, synchronizes and closes a temporary file beside the
+destination before replacing it. Failures before replacement preserve the
+previous image. If the call returns ``false`` and ``last_error().code`` is
+``output_directory_sync_failed_after_replace``, the new image is visible but
+crash durability of the directory change is unconfirmed.
+
 Image Info Types
 ----------------
 

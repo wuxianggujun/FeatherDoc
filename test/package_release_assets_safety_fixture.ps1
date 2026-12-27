@@ -1070,6 +1070,23 @@ foreach ($unexpectedRemoteAssetName in @("release_assets_manifest.json", "unrela
     }
 }
 
+$mixedPrefix = Join-Path $resolvedWorkingDir "mixed-prefix"
+$staleHeader = Join-Path $mixedPrefix "include\featherdoc\pdf\pdf_writer.hpp"
+New-Item -ItemType Directory -Path (Split-Path -Parent $staleHeader) -Force | Out-Null
+Set-Content -LiteralPath $staleHeader -Encoding ASCII -Value "old writer header"
+try {
+    & $packageScript -SummaryJson $summaryPath -InstallPrefix $mixedPrefix `
+        -OutputRoot (Join-Path $resolvedWorkingDir "mixed-release") -AllowIncomplete
+    throw "The default archive accepted a stale extension header."
+} catch {
+    if ($_.Exception.Message -notmatch 'Core install contains an optional PDF artifact: .*pdf_writer\.hpp') {
+        throw
+    }
+}
+if (-not (Test-Path -LiteralPath $staleHeader)) {
+    throw "The package check must leave the original install tree untouched."
+}
+
 $fontPolicyOutputRoot = Join-Path $resolvedWorkingDir "release-assets-font-policy"
 $dummyBundledFontPath = Join-Path $installPrefix "share\FeatherDoc\fonts\NotoSansSC-Regular.ttf"
 New-Item -ItemType Directory -Path (Split-Path -Parent $dummyBundledFontPath) -Force | Out-Null

@@ -232,18 +232,11 @@ void collect_comment_anchor_text_by_id(
             }
             descend_into_children = false;
         } else if (!active_comment_ids.empty()) {
-            if (name == "w:t" || name == "w:delText") {
+            if (const auto fragment = featherdoc::detail::plain_text_fragment(current)) {
                 for (const auto &active_comment_id : active_comment_ids) {
-                    anchor_text_by_id[active_comment_id] += current.text().get();
+                    anchor_text_by_id[active_comment_id] += *fragment;
                 }
-            } else if (name == "w:tab") {
-                for (const auto &active_comment_id : active_comment_ids) {
-                    anchor_text_by_id[active_comment_id].push_back('\t');
-                }
-            } else if (name == "w:br" || name == "w:cr") {
-                for (const auto &active_comment_id : active_comment_ids) {
-                    anchor_text_by_id[active_comment_id].push_back('\n');
-                }
+                descend_into_children = false;
             }
         }
 
@@ -861,24 +854,6 @@ bool set_comment_text(pugi::xml_node comment, std::string_view comment_text) {
     return featherdoc::detail::set_plain_text_run_content(run, comment_text);
 }
 
-bool checked_append_review_text_node(pugi::xml_node run,
-                                     std::string_view text) {
-    auto text_node =
-        featherdoc::detail::checked_append_xml_element(run, "w:t");
-    if (text_node == pugi::xml_node{}) {
-        return false;
-    }
-    if (!text.empty() &&
-        (std::isspace(static_cast<unsigned char>(text.front())) != 0 ||
-         std::isspace(static_cast<unsigned char>(text.back())) != 0) &&
-        !ensure_attribute_value(text_node, "xml:space", "preserve")) {
-        return false;
-    }
-    auto text_value = text_node.append_child(pugi::node_pcdata);
-    return text_value != pugi::xml_node{} &&
-           text_value.set_value(text.data(), text.size());
-}
-
 bool checked_set_review_plain_text_run_content(pugi::xml_node run,
                                                std::string_view text) {
     if (run == pugi::xml_node{}) {
@@ -894,36 +869,7 @@ bool checked_set_review_plain_text_run_content(pugi::xml_node run,
         child = next;
     }
 
-    if (text.empty()) {
-        return checked_append_review_text_node(run, {});
-    }
-
-    std::size_t segment_start = 0U;
-    std::size_t offset = 0U;
-    while (offset < text.size()) {
-        const auto current = text[offset];
-        if (current != '\n' && current != '\r') {
-            ++offset;
-            continue;
-        }
-        if (offset > segment_start &&
-            !checked_append_review_text_node(
-                run, text.substr(segment_start, offset - segment_start))) {
-            return false;
-        }
-        if (featherdoc::detail::checked_append_xml_element(run, "w:br") ==
-            pugi::xml_node{}) {
-            return false;
-        }
-        if (current == '\r' && offset + 1U < text.size() &&
-            text[offset + 1U] == '\n') {
-            ++offset;
-        }
-        ++offset;
-        segment_start = offset;
-    }
-    return segment_start == text.size() ||
-           checked_append_review_text_node(run, text.substr(segment_start));
+    return featherdoc::detail::append_run_text_content(run, text);
 }
 
 pugi::xml_node checked_append_review_plain_text_run(pugi::xml_node parent,

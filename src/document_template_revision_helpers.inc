@@ -154,73 +154,6 @@ void collect_revision_ids(pugi::xml_node node,
     }
 }
 
-bool revision_text_needs_space_preserve(std::string_view text) {
-    return !text.empty() &&
-           (std::isspace(static_cast<unsigned char>(text.front())) != 0 ||
-            std::isspace(static_cast<unsigned char>(text.back())) != 0);
-}
-
-bool append_revision_text_node(pugi::xml_node run, const char *text_node_name,
-                               std::string_view text) {
-    auto text_node =
-        featherdoc::detail::checked_append_xml_element(run, text_node_name);
-    if (text_node == pugi::xml_node{}) {
-        return false;
-    }
-    if (revision_text_needs_space_preserve(text)) {
-        if (!featherdoc::detail::checked_append_xml_attribute(
-                text_node, "xml:space", "preserve")) {
-            return false;
-        }
-    }
-    return text_node.text().set(text.data(), text.size());
-}
-
-bool set_revision_run_text_content(pugi::xml_node run,
-                                   const char *text_node_name,
-                                   std::string_view text) {
-    if (run == pugi::xml_node{}) {
-        return false;
-    }
-
-    if (text.empty()) {
-        return append_revision_text_node(run, text_node_name, {});
-    }
-
-    std::size_t segment_start = 0U;
-    std::size_t offset = 0U;
-    while (offset < text.size()) {
-        const auto current = text[offset];
-        if (current != '\n' && current != '\r') {
-            ++offset;
-            continue;
-        }
-
-        if (offset > segment_start &&
-            !append_revision_text_node(
-                run, text_node_name,
-                text.substr(segment_start, offset - segment_start))) {
-            return false;
-        }
-        if (featherdoc::detail::checked_append_xml_element(run, "w:br") ==
-            pugi::xml_node{}) {
-            return false;
-        }
-        if (current == '\r' && offset + 1U < text.size() &&
-            text[offset + 1U] == '\n') {
-            ++offset;
-        }
-        ++offset;
-        segment_start = offset;
-    }
-
-    if (segment_start < text.size()) {
-        return append_revision_text_node(run, text_node_name,
-                                         text.substr(segment_start));
-    }
-    return true;
-}
-
 bool set_revision_identity_metadata_text(pugi::xml_node revision,
                                          std::string_view revision_id,
                                          std::string_view author,
@@ -345,7 +278,7 @@ pugi::xml_node append_revision_run(pugi::xml_node revision,
     auto run = featherdoc::detail::checked_append_xml_element(revision, "w:r");
     if (run == pugi::xml_node{} ||
         !append_copied_run_properties(run, source_run) ||
-        !set_revision_run_text_content(run, text_node_name, text)) {
+        !featherdoc::detail::append_run_text_content(run, text, text_node_name)) {
         return {};
     }
     return run;
@@ -449,7 +382,7 @@ auto checked_insert_split_revision_run(pugi::xml_node paragraph,
         paragraph, "w:r", insert_before);
     if (run == pugi::xml_node{} ||
         !append_copied_run_properties(run, source_run) ||
-        !set_revision_run_text_content(run, "w:t", text)) {
+        !featherdoc::detail::append_run_text_content(run, text)) {
         if (run != pugi::xml_node{}) {
             paragraph.remove_child(run);
         }

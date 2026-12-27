@@ -1,6 +1,10 @@
 #include <featherdoc.hpp>
 #include <featherdoc/detail/path.hpp>
 
+#if __has_include(<featherdoc/pdf/pdf_writer.hpp>) || __has_include(<featherdoc/pdf/pdf_parser.hpp>)
+#error "The default Core installation must not expose PDF headers"
+#endif
+
 #include <filesystem>
 #include <iostream>
 #include <string>

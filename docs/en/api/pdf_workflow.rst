@@ -22,41 +22,82 @@ Build Flags
      - ``-DFEATHERDOC_BUILD_PDF_IMPORT=ON``
      - Enables the PDFium-backed text importer used by ``featherdoc_cli import-pdf``.
 
-Build PDF support before using the CLI entry points:
+Both flags default to ``OFF`` and work independently.
+PDF export requires configuring with -DFEATHERDOC_BUILD_PDF=ON. Import alone
+requires only ``-DFEATHERDOC_BUILD_PDF_IMPORT=ON`` and PDFium. This example
+builds both CLI commands from the repository root and needs both dependency sets.
 
-PDF export requires configuring with -DFEATHERDOC_BUILD_PDF=ON. PDF import
-additionally requires ``-DFEATHERDOC_BUILD_PDF_IMPORT=ON``.
+The writer uses a local PDFio checkout by default. To allow CMake to download
+PDFio, omit the source path and pass ``-DFEATHERDOC_FETCH_PDFIO=ON``.
 
 .. code-block:: sh
 
-   cmake -S . -B build-pdf -DFEATHERDOC_BUILD_PDF=ON -DFEATHERDOC_BUILD_PDF_IMPORT=ON -DBUILD_CLI=ON
+   cmake -S . -B build-pdf -DFEATHERDOC_BUILD_PDF=ON -DFEATHERDOC_BUILD_PDF_IMPORT=ON -DBUILD_CLI=ON -DFEATHERDOC_PDFIO_SOURCE_DIR="$PWD/tmp/pdfio-src" -DFEATHERDOC_FETCH_PDFIO=OFF
+   cmake --build build-pdf --config Release --target featherdoc_cli --parallel 1
 
 Module And Release Boundary
 ---------------------------
 
-PDF remains in the FeatherDoc repository but is isolated from Word/Core by
-the separate ``FeatherDoc::Pdf`` and ``FeatherDoc::PdfImport`` targets,
-conditional CLI sources, and dedicated dependency providers. A default build
-does not download or compile PDFio, FreeType, HarfBuzz, PNG, or PDFium and does
-not register PDF CLI commands.
+The default Word build skips the ``pdf/`` project, its dependencies and its CLI
+commands. A plain ``cmake --install`` excludes PDF libraries, headers, workflow
+guides and any PDF-enabled CLI. Even after building with PDF enabled, you must
+select ``--component FeatherDocPdf`` to install the add-on.
 
-The install exports the ``Pdf`` component when the writer's FreeType, ZLIB,
-PNG, and enabled HarfBuzz dependencies are discoverable CMake package targets.
-Consumers request and link it explicitly:
+For library use, first install Core under ``build/install`` as described in
+:doc:`../getting_started`. Run these commands from the repository root to build
+the writer separately. They assume a local PDFio v1.6.3 checkout and discoverable
+packages for FreeType, ZLIB, PNG and HarfBuzz when enabled.
+
+.. code-block:: sh
+
+   cmake -S pdf -B build/writer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/install" -DFEATHERDOC_BUILD_PDF=ON -DFEATHERDOC_FETCH_PDFIO=OFF -DFEATHERDOC_PDFIO_SOURCE_DIR="$PWD/tmp/pdfio-src"
+   cmake --build build/writer --config Release --target FeatherDocPdf --parallel 1
+   cmake --install build/writer --config Release --component FeatherDocPdf --prefix build/pdf-install
+
+For import alone, use a fresh directory and point ``PDFium_DIR`` to the directory
+containing ``PDFiumConfig.cmake``.
+
+.. code-block:: sh
+
+   cmake -S pdf -B build/reader -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/install" -DFEATHERDOC_BUILD_PDF_IMPORT=ON -DFEATHERDOC_PDFIUM_PROVIDER=package -DPDFium_DIR="$PWD/tmp/pdfium"
+   cmake --build build/reader --config Release --target FeatherDocPdfImport --parallel 1
+   cmake --install build/reader --config Release --component FeatherDocPdf --prefix build/reader-install
+
+For both directions, enable both flags in one ``pdf/`` build, build both targets
+and install once. Give the consumer both prefixes with, for example,
+``-DCMAKE_PREFIX_PATH="$PWD/build/install;$PWD/build/pdf-install"``.
+Static consumers also need the selected components' link dependencies,
+including PDFium for import. A shared add-on needs the corresponding runtime
+libraries. Its private dependencies are not looked up by the consumer.
+The integrated CLI is installed only when every selected module is installable.
 
 .. code-block:: cmake
 
-   find_package(FeatherDoc CONFIG REQUIRED COMPONENTS Core Pdf)
+   find_package(FeatherDocPdf CONFIG REQUIRED COMPONENTS Pdf)
    target_link_libraries(my_app PRIVATE FeatherDoc::Pdf)
 
-Dependency discovery runs only when ``Pdf`` is requested; ``Core`` / ``Word``
-consumers do not acquire PDF dependencies. A writer built with repository
-fallback dependencies remains build-tree-only and is not presented as an
-installed component. ``PdfImport`` is likewise installable only when PDFium
-comes from a discoverable package. This boundary keeps document-model reuse
-and end-to-end tests in one repository while leaving target extraction
-possible if PDF needs an independent release cadence, ABI, or dependency
-policy later.
+For import, use component ``PdfImport`` and target ``FeatherDoc::PdfImport``.
+The add-on requires the same Core version it was built against. Existing
+``find_package(FeatherDoc CONFIG REQUIRED COMPONENTS Core Pdf)`` calls resolve
+the separate package. A ``Core`` or ``Word`` request alone skips add-on discovery.
+To opt into local writer source fallbacks, set ``FEATHERDOC_PDF_THIRD_PARTY_DIR``
+to the ``third_party`` directory in a PDFium checkout.
+The writer with fallback dependencies and the importer with a source or raw
+prebuilt provider remain build-tree only. Use fresh installation prefixes when
+switching configurations because CMake leaves older files in place.
+
+An importer-only installation can be tested on Windows with
+``scripts/run_install_find_package_smoke.ps1 -PdfInstallDir build/reader-install -PdfiumDir tmp/pdfium``.
+The script uses a one-page fixture for an importer alone. With both targets
+installed it reads the writer's output, saves a DOCX, and checks the text
+after reopening. It exercises the separate and legacy package requests.
+
+The reader combines UTF-16 surrogate pairs into a single character, including
+supplementary CJK characters. An unpaired surrogate is represented by U+FFFD.
+Unicode ``ActualText`` is read from the text objects on the current PDFium
+page. A blank page stays blank even if the file stores objects out of page
+order. One marked run can span several glyphs. Separate runs with the same
+label and unmarked text on the page are preserved.
 
 PDF Export
 ----------
@@ -309,6 +350,16 @@ deterministic heuristic score, not a probability.
      "disposition": "merged_with_previous_table",
      "blocker": "none"
    }
+
+When the destination ``Document`` is open, a successful import replaces its
+contents and keeps its path. A failed import preserves edits and existing
+handles. A new, unopened destination may retain partial results. Check
+``result.success`` before saving. The counters report import progress.
+
+Explicit ``content_blocks`` entries must use unique, in-range indices per
+kind. Supply either no column anchors or one finite, strictly increasing
+coordinate per column. Spans must fit the grid and cannot cover other cells
+with text. A blank page ends a table continuation.
 
 ``inconsistent_source_rows`` is an internal consistency guard for malformed
 table candidates. The current parser

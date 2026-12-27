@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <set>
 #include <string>
@@ -20,6 +21,11 @@ struct zip_t;
 namespace featherdoc::detail {
 
 struct archive_entry_catalog;
+
+[[nodiscard]] bool write_extracted_image(
+    const std::filesystem::path &output_path,
+    const std::filesystem::path &document_path, std::string_view data,
+    document_error_info &error);
 
 inline constexpr auto document_xml_entry =
     std::string_view{"word/document.xml"};

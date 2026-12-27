@@ -61,6 +61,7 @@ exclude_patterns = [
     # Keep release/governance contract notes in the repository for scripts and
     # tests, but do not publish them as standalone documentation pages.
     '*_zh.rst',
+    'document_api_mainline_status_zh_*_archive.rst',
     'automation/*.rst',
     'libreoffice_pdf/**',
 ]

@@ -249,3 +249,33 @@ TEST_CASE("PDF writer accepts standard font style variants and underlines") {
     }
 #endif
 }
+
+TEST_CASE("PDF output only replaces an existing file after all pages succeed") {
+    using namespace featherdoc::pdf;
+    for (const auto &output : {std::filesystem::path{"pdf-commit.pdf"},
+                               path_from_u8(u8"pdf-\u4fdd\u7559.pdf")}) {
+        const auto read_output = [&] {
+            std::ifstream input(output, std::ios::binary);
+            return std::string(std::istreambuf_iterator<char>{input}, {});
+        };
+        { std::ofstream(output, std::ios::binary) << "original"; }
+        auto layout = make_pdfio_probe_layout();
+        auto &image = layout.pages.emplace_back().images.emplace_back();
+        image.source_path = "missing-pdf-output-image.png";
+        image.content_type = "image/png";
+        image.bounds = {10., 10., 12., 12.};
+        const auto result = write_pdfio_document(output, layout);
+        CHECK_FALSE(result.success);
+        CHECK_EQ(result.bytes_written, 0U);
+        CHECK_EQ(read_output(), "original");
+        image.source_path = output;
+        image.cleanup_source_after_write = true;
+        CHECK_FALSE(write_pdfio_document(output, layout).success);
+        CHECK_EQ(read_output(), "original");
+        const auto success = write_pdfio_probe_document(output);
+        REQUIRE_MESSAGE(success.success, success.error_message);
+        CHECK_EQ(success.bytes_written, std::filesystem::file_size(output));
+        CHECK_EQ(read_output().substr(0, 5), "%PDF-");
+        std::filesystem::remove(output);
+    }
+}

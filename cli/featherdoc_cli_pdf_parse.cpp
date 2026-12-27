@@ -4,7 +4,76 @@
 
 #include <featherdoc/detail/path.hpp>
 
+#include <system_error>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace featherdoc_cli {
+namespace {
+
+bool missing_value(const std::vector<std::string_view> &args, std::size_t i) {
+    return i + 1U >= args.size() || args[i + 1U].empty() ||
+           args[i + 1U].starts_with("--") ||
+           args[i + 1U].find('\0') != std::string_view::npos;
+}
+
+// equivalent() also catches hard links, but cannot compare two new files.
+// Resolve existing parent directories before comparing proposed names.
+bool distinct_paths(const std::filesystem::path &a, const std::filesystem::path &b) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (fs::equivalent(a, b, ec)) {
+        return false;
+    }
+    if (!ec) {
+        return true;
+    }
+    const auto normalized = [](const fs::path &path) {
+        std::error_code error;
+        const auto full = fs::absolute(path, error);
+        if (error) {
+            return fs::path{};
+        }
+        return fs::weakly_canonical(full, error);
+    };
+    const auto left = normalized(a);
+    const auto right = normalized(b);
+    if (left.empty() || right.empty() || left == right) {
+        return false;
+    }
+#ifdef _WIN32
+    return CompareStringOrdinal(left.c_str(), -1, right.c_str(), -1, TRUE) != CSTR_EQUAL;
+#else
+    return true;
+#endif
+}
+
+} // namespace
+
+bool validate_pdf_output_paths(
+    const std::filesystem::path &input, const std::filesystem::path &output,
+    const std::optional<std::filesystem::path> &summary, std::string &error) {
+    if (input.empty() || output.empty() || featherdoc::detail::path_has_embedded_nul(input) ||
+        featherdoc::detail::path_has_embedded_nul(output) || !distinct_paths(input, output)) {
+        error = "--output must differ from the input file";
+        return false;
+    }
+    if (summary) {
+        std::error_code ec;
+        if (summary->empty() || featherdoc::detail::path_has_embedded_nul(*summary) ||
+            std::filesystem::is_symlink(std::filesystem::symlink_status(*summary, ec)) ||
+            !distinct_paths(input, *summary) || !distinct_paths(output, *summary)) {
+            error = "--summary-json must be a separate file from the input and --output";
+            return false;
+        }
+    }
+    return true;
+}
 
 auto parse_export_pdf_options(const std::vector<std::string_view> &arguments,
                               std::size_t start_index,
@@ -17,7 +86,7 @@ auto parse_export_pdf_options(const std::vector<std::string_view> &arguments,
                 error_message = "duplicate --output option";
                 return false;
             }
-            if (index + 1U >= arguments.size()) {
+            if (missing_value(arguments, index)) {
                 error_message = "missing path after --output";
                 return false;
             }
@@ -32,7 +101,7 @@ auto parse_export_pdf_options(const std::vector<std::string_view> &arguments,
                 error_message = "duplicate --font-file option";
                 return false;
             }
-            if (index + 1U >= arguments.size()) {
+            if (missing_value(arguments, index)) {
                 error_message = "missing path after --font-file";
                 return false;
             }
@@ -47,7 +116,7 @@ auto parse_export_pdf_options(const std::vector<std::string_view> &arguments,
                 error_message = "duplicate --cjk-font-file option";
                 return false;
             }
-            if (index + 1U >= arguments.size()) {
+            if (missing_value(arguments, index)) {
                 error_message = "missing path after --cjk-font-file";
                 return false;
             }
@@ -58,7 +127,7 @@ auto parse_export_pdf_options(const std::vector<std::string_view> &arguments,
         }
 
         if (argument == "--font-map") {
-            if (index + 1U >= arguments.size()) {
+            if (missing_value(arguments, index)) {
                 error_message = "missing mapping after --font-map";
                 return false;
             }
@@ -83,7 +152,7 @@ auto parse_export_pdf_options(const std::vector<std::string_view> &arguments,
                 error_message = "duplicate --title option";
                 return false;
             }
-            if (index + 1U >= arguments.size()) {
+            if (missing_value(arguments, index)) {
                 error_message = "missing text after --title";
                 return false;
             }
@@ -97,7 +166,7 @@ auto parse_export_pdf_options(const std::vector<std::string_view> &arguments,
                 error_message = "duplicate --creator option";
                 return false;
             }
-            if (index + 1U >= arguments.size()) {
+            if (missing_value(arguments, index)) {
                 error_message = "missing text after --creator";
                 return false;
             }
@@ -136,7 +205,7 @@ auto parse_export_pdf_options(const std::vector<std::string_view> &arguments,
                 error_message = "duplicate --summary-json option";
                 return false;
             }
-            if (index + 1U >= arguments.size()) {
+            if (missing_value(arguments, index)) {
                 error_message = "missing path after --summary-json";
                 return false;
             }
@@ -174,7 +243,7 @@ auto parse_import_pdf_options(const std::vector<std::string_view> &arguments,
                 error_message = "duplicate --output option";
                 return false;
             }
-            if (index + 1U >= arguments.size()) {
+            if (missing_value(arguments, index)) {
                 error_message = "missing path after --output";
                 return false;
             }
@@ -195,7 +264,7 @@ auto parse_import_pdf_options(const std::vector<std::string_view> &arguments,
                     "duplicate --min-table-continuation-confidence option";
                 return false;
             }
-            if (index + 1U >= arguments.size()) {
+            if (missing_value(arguments, index)) {
                 error_message =
                     "missing value after --min-table-continuation-confidence";
                 return false;

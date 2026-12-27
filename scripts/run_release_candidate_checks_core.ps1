@@ -398,8 +398,29 @@ function Invoke-ChildPowerShellInMsvcEnv {
     ) + ($Arguments | ForEach-Object { Convert-ToCmdArgument -Value $_ })
 
     $commandText = $commandParts -join " "
-    $commandOutput = @(& cmd.exe /c $commandText 2>&1)
-    $exitCode = $LASTEXITCODE
+    # Decode the redirected streams using the code page selected inside cmd.
+    # PowerShell's native pipeline can otherwise use the parent's code page.
+    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $startInfo.FileName = "cmd.exe"
+    $startInfo.Arguments = "/d /c $commandText"
+    $startInfo.UseShellExecute = $false
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+    $startInfo.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+    $startInfo.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+    $process = [System.Diagnostics.Process]::Start($startInfo)
+    try {
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $process.WaitForExit()
+        $commandOutput = @(
+            ($stdout.GetAwaiter().GetResult() -split '\r?\n')
+            ($stderr.GetAwaiter().GetResult() -split '\r?\n')
+        ) | Where-Object { $_ -ne "" }
+        $exitCode = $process.ExitCode
+    } finally {
+        $process.Dispose()
+    }
 
     foreach ($line in $commandOutput) {
         Write-Host $line

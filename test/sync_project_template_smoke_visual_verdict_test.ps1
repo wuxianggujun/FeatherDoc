@@ -130,6 +130,14 @@ Write-JsonFile -Path $undeterminedReviewPath -Value ([ordered]@{
     )
 })
 
+$renderData = @{
+    enabled = $false
+    result = @{ steps = @(@{
+        summary = @{ steps = @(@{
+            request = @{ bindings = @(@{ bookmark_name = 'contract_title'; text = 'Contract' }) }
+        }) }
+    }) }
+}
 Write-JsonFile -Path $summaryPath -Value ([ordered]@{
     schema = "featherdoc.project_template_smoke_summary.v1"
     generated_at = "2026-01-01T00:00:00"
@@ -146,6 +154,7 @@ Write-JsonFile -Path $summaryPath -Value ([ordered]@{
             passed = $true
             manual_review_pending = $true
             checks = [ordered]@{
+                render_data = $renderData
                 template_validations = @()
                 schema_validation = [ordered]@{
                     enabled = $false
@@ -223,6 +232,7 @@ Write-JsonFile -Path $summaryPath -Value ([ordered]@{
 })
 
 Write-JsonFile -Path $releaseSummaryPath -Value ([ordered]@{
+    previous_run = @{ entries = @(@{ checks = @{ render_data = $renderData } }) }
     execution_status = "completed"
     visual_verdict = "pending_manual_review"
     failed_step = ""
@@ -289,6 +299,9 @@ Assert-Equal -Actual ([string]$summary.visual_verdict) -Expected "pending_manual
     -Message "Visual verdict should prefer pending review over undetermined review."
 
 $passEntry = Get-SummaryEntry -Summary $summary -Name "visual-pass"
+$binding = $passEntry.checks.render_data.result.steps[0].summary.steps[0].request.bindings[0]
+Assert-Equal -Actual $binding.bookmark_name -Expected 'contract_title' `
+    -Message "Visual sync should preserve nested JSON binding objects."
 $undeterminedEntry = Get-SummaryEntry -Summary $summary -Name "visual-undetermined"
 $missingEntry = Get-SummaryEntry -Summary $summary -Name "visual-missing"
 
@@ -342,6 +355,9 @@ Assert-ContainsText -Text $summaryMarkdown -ExpectedText "Visual smoke: review_s
     -Message "Summary Markdown should include refreshed missing review metadata."
 
 $releaseSummary = Get-Content -Raw -Encoding UTF8 -LiteralPath $releaseSummaryPath | ConvertFrom-Json
+$previousRender = $releaseSummary.previous_run.entries[0].checks.render_data
+Assert-Equal -Actual $previousRender.result.steps[0].summary.steps[0].request.bindings[0].text -Expected 'Contract' `
+    -Message "Release summary updates should preserve previous render data."
 Assert-Equal -Actual ([string]$releaseSummary.steps.project_template_smoke.summary_json) -Expected $summaryPath `
     -Message "Release summary step should point at the synced smoke summary."
 Assert-Equal -Actual ([string]$releaseSummary.steps.project_template_smoke.visual_verdict) -Expected "pending_manual_review" `

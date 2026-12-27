@@ -47,7 +47,7 @@ std::size_t Document::append_insertion_revision(
                     return paragraph_node != pugi::xml_node{} &&
                            revision != pugi::xml_node{} &&
                            run != pugi::xml_node{} &&
-                           set_revision_run_text_content(run, "w:t", text) &&
+                           featherdoc::detail::append_run_text_content(run, text) &&
                            set_revision_identity_metadata_text(
                                revision, next_id_text, author, date);
                 })) {
@@ -115,8 +115,8 @@ std::size_t Document::append_deletion_revision(
                     return paragraph_node != pugi::xml_node{} &&
                            revision != pugi::xml_node{} &&
                            run != pugi::xml_node{} &&
-                           set_revision_run_text_content(run, "w:delText",
-                                                         text) &&
+                           featherdoc::detail::append_run_text_content(
+                               run, text, "w:delText") &&
                            set_revision_identity_metadata_text(
                                revision, next_id_text, author, date);
                 })) {

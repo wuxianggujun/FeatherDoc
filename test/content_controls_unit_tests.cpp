@@ -1822,3 +1822,109 @@ TEST_CASE(
 
     fs::remove(target);
 }
+
+TEST_CASE("Incompatible matches leave every rich content control unchanged") {
+    const auto path = std::filesystem::current_path() / "rich_controls_mixed.docx";
+    write_test_docx(path, R"(<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+<w:p><w:r><w:t>anchor</w:t></w:r></w:p>
+<w:sdt><w:sdtPr><w:tag w:val="mix"/><w:alias w:val="ok"/><w:showingPlcHdr/></w:sdtPr>
+<w:sdtContent><w:p><w:r><w:t>first</w:t></w:r></w:p></w:sdtContent></w:sdt>
+<w:p><w:sdt><w:sdtPr><w:tag w:val="mix"/></w:sdtPr>
+<w:sdtContent><w:r><w:t>second</w:t></w:r></w:sdtContent></w:sdt></w:p>
+<w:tbl><w:sdt><w:sdtPr><w:alias w:val="rows"/><w:showingPlcHdr/></w:sdtPr>
+<w:sdtContent><w:tr><w:tc><w:p><w:r><w:t>row1</w:t></w:r></w:p></w:tc></w:tr></w:sdtContent></w:sdt>
+<w:sdt><w:sdtPr><w:alias w:val="rows"/></w:sdtPr><w:sdtContent><w:tr>
+<w:tc><w:p><w:r><w:t>row2</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc>
+</w:tr></w:sdtContent></w:sdt></w:tbl></w:body></w:document>)");
+    featherdoc::Document doc(path);
+    REQUIRE_FALSE(doc.open());
+    auto body = doc.body_template();
+    auto anchor = doc.paragraphs().runs();
+    REQUIRE(anchor.set_text("unsaved"));
+    CHECK_EQ(doc.replace_content_control_with_paragraphs_by_tag("mix", {"new"}), 0U);
+    CHECK_EQ(doc.last_error().code, std::make_error_code(std::errc::invalid_argument));
+    CHECK_EQ(body.replace_content_control_with_table_by_tag("mix", {{"new"}}), 0U);
+    CHECK_EQ(doc.last_error().code, std::make_error_code(std::errc::invalid_argument));
+    CHECK_EQ(body.replace_content_control_with_table_rows_by_alias("rows", {{"new"}}), 0U);
+    CHECK_EQ(doc.last_error().code, std::make_error_code(std::errc::invalid_argument));
+    REQUIRE(anchor.valid());
+    CHECK_EQ(anchor.get_text(), "unsaved");
+    REQUIRE_FALSE(doc.save());
+    featherdoc::Document reopened(path);
+    REQUIRE_FALSE(reopened.open());
+    const auto controls = reopened.list_content_controls();
+    REQUIRE_EQ(controls.size(), 4U);
+    CHECK_EQ(controls[0].text, "first");
+    CHECK(controls[0].showing_placeholder);
+    CHECK_EQ(controls[1].text, "second");
+    CHECK_EQ(controls[2].text, "row1");
+    CHECK(controls[2].showing_placeholder);
+    CHECK_EQ(controls[3].text, "row2");
+    REQUIRE_EQ(reopened.replace_content_control_with_paragraphs_by_alias("ok", {"retry"}), 1U);
+    CHECK_FALSE(reopened.last_error());
+    CHECK_EQ(reopened.list_content_controls().at(0).text, "retry");
+    std::filesystem::remove(path);
+}
+
+FEATHERDOC_ALLOCATION_FAILURE_TEST_CASE(
+    "rich controls roll back both matches after an XML allocation failure") {
+    const auto path = std::filesystem::current_path() / "rich_controls_no_memory.docx";
+    write_test_docx(path, R"(<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+<w:p><w:r><w:t>anchor</w:t></w:r></w:p>
+<w:sdt><w:sdtPr><w:tag w:val="batch"/><w:showingPlcHdr/></w:sdtPr>
+<w:sdtContent><w:p><w:r><w:t>first</w:t></w:r></w:p></w:sdtContent></w:sdt>
+<w:sdt><w:sdtPr><w:tag w:val="batch"/><w:showingPlcHdr/></w:sdtPr>
+<w:sdtContent><w:p><w:r><w:t>second</w:t></w:r></w:p></w:sdtContent></w:sdt>
+</w:body></w:document>)");
+    const auto large = std::string(64U * 1024U, 'q');
+    const auto paragraphs = std::vector<std::string>{large};
+    const auto rows = std::vector<std::vector<std::string>>{paragraphs};
+    for (bool as_table : {false, true}) {
+        std::size_t calls = 0;
+        for (std::size_t fail = 0; fail <= calls; ++fail) {
+            CAPTURE(fail);
+            CAPTURE(as_table);
+            featherdoc::Document doc(path);
+            REQUIRE_FALSE(doc.open());
+            auto run = doc.paragraphs().runs();
+            REQUIRE(run.set_text("unsaved"));
+            auto body = doc.body_template();
+            const auto replace = [&] {
+                return as_table ? body.replace_content_control_with_table_by_tag("batch", rows)
+                                : doc.replace_content_control_with_paragraphs_by_tag("batch", paragraphs);
+            };
+            std::size_t count = 0;
+            {
+                custom_xml_pugi_allocator_guard guard;
+                custom_xml_failure_call = fail;
+                count = replace();
+                if (!fail) {
+                    calls = custom_xml_allocation_calls;
+                }
+            }
+            if (fail) {
+                CHECK_EQ(count, 0U);
+                CHECK_EQ(doc.last_error().code, std::make_error_code(std::errc::not_enough_memory));
+                const auto controls = doc.list_content_controls();
+                REQUIRE_EQ(controls.size(), 2U);
+                CHECK_EQ(controls[0].text, "first");
+                CHECK_EQ(controls[1].text, "second");
+                CHECK(controls[0].showing_placeholder);
+                CHECK(controls[1].showing_placeholder);
+                count = replace();
+            }
+            CHECK_EQ(count, 2U);
+            CHECK_FALSE(doc.last_error());
+            CHECK(run.valid());
+            CHECK_EQ(run.get_text(), "unsaved");
+            const auto controls = doc.list_content_controls();
+            REQUIRE_EQ(controls.size(), 2U);
+            for (const auto &ctrl : controls) {
+                CHECK_EQ(ctrl.text, large);
+                CHECK_FALSE(ctrl.showing_placeholder);
+            }
+        }
+        CHECK_GT(calls, 0U);
+    }
+    std::filesystem::remove(path);
+}

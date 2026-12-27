@@ -23,12 +23,11 @@ function Get-ManifestSampleBlock {
         [string]$SampleId
     )
 
-    $pattern = '(?s)"id":\s*"' + [regex]::Escape($SampleId) + '".*?\n    \}'
-    $matches = [regex]::Matches($ManifestText, $pattern)
-    if ($matches.Count -ne 1) {
+    $samples = @(($ManifestText | ConvertFrom-Json).samples | Where-Object { $_.id -ceq $SampleId })
+    if ($samples.Count -ne 1) {
         throw "PDF regression manifest must define exactly one '$SampleId' sample."
     }
-    return $matches[0].Value
+    return $samples[0]
 }
 
 if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
@@ -97,31 +96,40 @@ Assert-ContainsText -Text $sampleText -ExpectedText "set_repeats_header" `
 Assert-ContainsText -Text $sampleText -ExpectedText "set_cant_split" `
     -Message "PDF CJK table wrap page-flow sample should keep cant-split tail coverage."
 
-foreach ($stableKey in @("TF-101", "TF-202", "TF-303", "FE-TF-921", "TF-A-05", "TF-B-03", "FE-TF-999", "ABC 123")) {
+# Only the first-page header and footer render in this one-page fixture.
+foreach ($header in @("Flow first header TF-101 page {{page}}", "Flow even header TF-202 page {{page}}", "Flow header TF-303 page {{page}}")) {
+    Assert-ContainsText -Text $sampleText -ExpectedText $header `
+        -Message "PDF CJK table wrap page-flow sample should keep header '$header'."
+}
+$stableKeys = @("TF-101", "FE-TF-921", "TF-A-05", "TF-B-03", "FE-TF-999", "ABC 123")
+foreach ($stableKey in $stableKeys) {
     Assert-ContainsText -Text $sampleText -ExpectedText $stableKey `
         -Message "PDF CJK table wrap page-flow sample should keep stable key '$stableKey'."
-    Assert-ContainsText -Text $manifestSampleBlock -ExpectedText $stableKey `
-        -Message "PDF CJK table wrap page-flow manifest should include stable key '$stableKey'."
 }
 
-Assert-ContainsText -Text $manifestSampleBlock -ExpectedText ('"kind": "{0}"' -f $sampleKind) `
-    -Message "PDF regression manifest should keep kind '$sampleKind'."
-Assert-ContainsText -Text $manifestSampleBlock -ExpectedText ('"output_file": "{0}"' -f $outputFile) `
-    -Message "PDF regression manifest should keep output file '$outputFile'."
-Assert-ContainsText -Text $manifestSampleBlock -ExpectedText '"expected_pages": 1' `
-    -Message "PDF CJK table wrap page-flow should stay a one-page lightweight sample."
-Assert-ContainsText -Text $manifestSampleBlock -ExpectedText '"text_layer_expected_text": [' `
-    -Message "PDF CJK table wrap page-flow manifest should carry PyMuPDF text-layer expectations."
-Assert-ContainsText -Text $manifestSampleBlock -ExpectedText "TF-A-01" `
-    -Message "PDF CJK table wrap page-flow text-layer gate should match the actual repeated-header extraction key."
-Assert-ContainsText -Text $manifestSampleBlock -ExpectedText "Flow first footer 1 / 1" `
-    -Message "PDF CJK table wrap page-flow text-layer gate should match first-page footer extraction."
-Assert-ContainsText -Text $manifestSampleBlock -ExpectedText '"expect_cjk": true' `
-    -Message "PDF CJK table wrap page-flow manifest should require CJK handling."
-Assert-ContainsText -Text $manifestSampleBlock -ExpectedText '"expect_unicode": true' `
-    -Message "PDF CJK table wrap page-flow manifest should require Unicode handling."
-Assert-ContainsText -Text $manifestSampleBlock -ExpectedText '"expect_styled_text": true' `
-    -Message "PDF CJK table wrap page-flow manifest should mark styled text."
+if ($manifestSampleBlock.kind -cne $sampleKind -or $manifestSampleBlock.output_file -cne $outputFile) {
+    throw "PDF regression manifest should keep kind '$sampleKind' and output file '$outputFile'."
+}
+if ($manifestSampleBlock.expected_pages -ne 1) {
+    throw "PDF CJK table wrap page-flow should stay a one-page lightweight sample."
+}
+foreach ($flag in @('expect_cjk', 'expect_unicode', 'expect_styled_text')) {
+    if ($true -ne $manifestSampleBlock.$flag -or $manifestSampleBlock.$flag -isnot [bool]) {
+        throw "PDF CJK table wrap page-flow manifest should require '$flag'."
+    }
+}
+$renderedKeys = $stableKeys + @("Flow first header TF-101 page 1", "TF-A-01", "Flow first footer 1 / 1")
+foreach ($field in @('expected_text', 'text_layer_expected_text')) {
+    $expected = $manifestSampleBlock.$field
+    foreach ($key in $renderedKeys) {
+        if ($expected -cnotcontains $key) {
+            throw "PDF CJK table wrap page-flow '$field' should include '$key'."
+        }
+    }
+    if ($expected -match 'TF-202|TF-303') {
+        throw "PDF CJK table wrap page-flow '$field' must only expect the first-page header."
+    }
+}
 
 Assert-ContainsText -Text $manifestTestText -ExpectedText $sampleId `
     -Message "PDF regression manifest parser test should assert sample '$sampleId'."

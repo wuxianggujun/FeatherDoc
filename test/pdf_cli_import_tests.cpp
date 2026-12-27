@@ -125,14 +125,19 @@ TEST_CASE("cli import-pdf writes a DOCX file and json summary") {
     fs::create_directories(work_dir, error);
     REQUIRE_FALSE(error);
 
-    const fs::path source =
-        pdf_fixture_path("featherdoc-adapter-cjk-roundtrip.pdf");
-    const fs::path output = work_dir / "cjk-roundtrip.docx";
-    const fs::path json_output = work_dir / "cjk-roundtrip-import.json";
+    const fs::path source = work_dir / "contract.pdf";
+    const fs::path output = work_dir / "contract.docx";
+    const fs::path json_output = work_dir / "contract-import.json";
     remove_if_exists(output);
     remove_if_exists(json_output);
 
-    REQUIRE(fs::exists(source));
+    featherdoc::pdf::PdfDocumentLayout layout;
+    auto &page = layout.pages.emplace_back();
+    page.size = featherdoc::pdf::PdfPageSize::letter_portrait();
+    page.text_runs.push_back(
+        featherdoc::test_support::make_pdf_text_run(720.0, "Contract ABC"));
+    const auto write_result = featherdoc::pdf::PdfioGenerator{}.write(layout, source, {});
+    REQUIRE_MESSAGE(write_result.success, write_result.error_message);
 
     CHECK_EQ(run_cli({"import-pdf",
                       source.string(),

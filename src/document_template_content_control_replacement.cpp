@@ -83,43 +83,26 @@ auto rewrite_paragraph_plain_text(pugi::xml_node paragraph,
         return false;
     }
 
-    pugi::xml_document run_properties_storage;
-    pugi::xml_node run_properties;
-    for (auto child = paragraph.first_child(); child != pugi::xml_node{};
-         child = child.next_sibling()) {
-        if (std::string_view{child.name()} == "w:r") {
-            const auto source_run_properties = child.child("w:rPr");
-            if (source_run_properties != pugi::xml_node{}) {
-                run_properties =
-                    run_properties_storage.append_copy(source_run_properties);
-                break;
+    auto run = featherdoc::detail::checked_append_xml_element(paragraph, "w:r");
+    if (!run) {
+        return false;
+    }
+    for (auto child = paragraph.first_child(); child != run;) {
+        const auto next = child.next_sibling();
+        if (std::string_view{child.name()} == "w:r" && !run.child("w:rPr")) {
+            if (auto props = child.child("w:rPr"); props && !run.append_move(props)) {
+                return false;
             }
         }
-    }
-
-    for (auto child = paragraph.first_child(); child != pugi::xml_node{};) {
-        const auto next = child.next_sibling();
         if (std::string_view{child.name()} != "w:pPr") {
             paragraph.remove_child(child);
         }
         child = next;
     }
-
     if (text.empty()) {
-        return true;
+        return paragraph.remove_child(run);
     }
-
-    auto run = paragraph.append_child("w:r");
-    if (run == pugi::xml_node{}) {
-        return false;
-    }
-
-    if (run_properties != pugi::xml_node{} &&
-        run.append_copy(run_properties) == pugi::xml_node{}) {
-        return false;
-    }
-
-    return featherdoc::detail::set_plain_text_run_content(run, text);
+    return featherdoc::detail::append_run_text_content(run, text);
 }
 
 auto rewrite_table_cell_plain_text(pugi::xml_node cell, std::string_view text)
@@ -160,13 +143,13 @@ auto rewrite_table_cell_plain_text(pugi::xml_node cell, std::string_view text)
 auto append_plain_text_table(pugi::xml_node parent,
                              const std::vector<std::vector<std::string>> &rows)
     -> bool {
-    auto table = parent.append_child("w:tbl");
+    auto table = featherdoc::detail::checked_append_xml_element(parent, "w:tbl");
     if (table == pugi::xml_node{}) {
         return false;
     }
 
     for (const auto &row_values : rows) {
-        auto row = table.append_child("w:tr");
+        auto row = featherdoc::detail::checked_append_xml_element(table, "w:tr");
         if (row == pugi::xml_node{}) {
             return false;
         }
@@ -217,19 +200,10 @@ void set_content_control_replacement_error(
 
 auto rewrite_content_control_with_paragraphs(
     featherdoc::document_error_info &last_error_info,
-    std::string_view entry_name, pugi::xml_node content_control,
+    std::string_view entry_name, const content_control_replacement_target &target,
     const std::vector<std::string> &paragraphs) -> bool {
-    auto content = ensure_content_control_content_node(content_control);
-    if (content == pugi::xml_node{}) {
-        set_last_error(last_error_info,
-                       std::make_error_code(std::errc::not_enough_memory),
-                       "failed to resolve content control content for "
-                       "paragraph replacement",
-                       std::string{entry_name});
-        return false;
-    }
-
-    const auto kind = content_control_kind_from_node(content_control);
+    auto content = target.staging_content;
+    const auto kind = target.kind;
     if (kind == featherdoc::content_control_kind::run) {
         set_content_control_replacement_error(
             last_error_info, entry_name,
@@ -244,10 +218,9 @@ auto rewrite_content_control_with_paragraphs(
         return false;
     }
 
-    clear_node_children(content);
 
     if (kind == featherdoc::content_control_kind::table_cell) {
-        auto cell = content.append_child("w:tc");
+        auto cell = featherdoc::detail::checked_append_xml_element(content, "w:tc");
         if (cell == pugi::xml_node{}) {
             set_last_error(
                 last_error_info,
@@ -280,7 +253,6 @@ auto rewrite_content_control_with_paragraphs(
             }
         }
 
-        clear_content_control_placeholder_flag(content_control);
         return true;
     }
 
@@ -295,37 +267,24 @@ auto rewrite_content_control_with_paragraphs(
         }
     }
 
-    clear_content_control_placeholder_flag(content_control);
     return true;
 }
 
 auto rewrite_content_control_with_table_rows(
     featherdoc::document_error_info &last_error_info,
-    std::string_view entry_name, pugi::xml_node content_control,
+    std::string_view entry_name, const content_control_replacement_target &target,
     const std::vector<std::vector<std::string>> &rows) -> bool {
-    if (content_control_kind_from_node(content_control) !=
-        featherdoc::content_control_kind::table_row) {
+    if (target.kind != featherdoc::content_control_kind::table_row) {
         set_content_control_replacement_error(
             last_error_info, entry_name,
             "table row replacement requires a table-row content control");
         return false;
     }
 
-    auto content = ensure_content_control_content_node(content_control);
-    if (content == pugi::xml_node{}) {
-        set_last_error(last_error_info,
-                       std::make_error_code(std::errc::not_enough_memory),
-                       "failed to resolve content control content for table "
-                       "row replacement",
-                       std::string{entry_name});
-        return false;
-    }
-
-    const auto template_row = content.child("w:tr");
+    auto content = target.staging_content;
+    const auto template_row = target.original_content.child("w:tr");
     if (template_row == pugi::xml_node{}) {
         if (rows.empty()) {
-            clear_node_children(content);
-            clear_content_control_placeholder_flag(content_control);
             return true;
         }
 
@@ -355,21 +314,9 @@ auto rewrite_content_control_with_table_rows(
         }
     }
 
-    pugi::xml_document template_row_document;
-    const auto template_row_copy =
-        template_row_document.append_copy(template_row);
-    if (template_row_copy == pugi::xml_node{}) {
-        set_last_error(last_error_info,
-                       std::make_error_code(std::errc::not_enough_memory),
-                       "failed to clone the content control template row",
-                       std::string{entry_name});
-        return false;
-    }
-
-    clear_node_children(content);
     for (const auto &row_values : rows) {
-        auto row_copy = content.append_copy(template_row_copy);
-        if (row_copy == pugi::xml_node{}) {
+        if (featherdoc::detail::checked_append_copy_xml_node(template_row, content) !=
+            featherdoc::detail::xml_document_clone_status::success) {
             set_last_error(last_error_info,
                            std::make_error_code(std::errc::not_enough_memory),
                            "failed to append a replacement content control row",
@@ -377,6 +324,7 @@ auto rewrite_content_control_with_table_rows(
             return false;
         }
 
+        auto row_copy = content.last_child();
         std::size_t cell_index = 0U;
         for (auto cell = row_copy.child("w:tc"); cell != pugi::xml_node{};
              cell = featherdoc::detail::next_named_sibling(cell, "w:tc"),
@@ -392,24 +340,15 @@ auto rewrite_content_control_with_table_rows(
         }
     }
 
-    clear_content_control_placeholder_flag(content_control);
     return true;
 }
 
 auto rewrite_content_control_with_table(
     featherdoc::document_error_info &last_error_info,
-    std::string_view entry_name, pugi::xml_node content_control,
+    std::string_view entry_name, const content_control_replacement_target &target,
     const std::vector<std::vector<std::string>> &rows) -> bool {
-    auto content = ensure_content_control_content_node(content_control);
-    if (content == pugi::xml_node{}) {
-        set_last_error(
-            last_error_info, std::make_error_code(std::errc::not_enough_memory),
-            "failed to resolve content control content for table replacement",
-            std::string{entry_name});
-        return false;
-    }
-
-    const auto kind = content_control_kind_from_node(content_control);
+    auto content = target.staging_content;
+    const auto kind = target.kind;
     if (kind == featherdoc::content_control_kind::run) {
         set_content_control_replacement_error(
             last_error_info, entry_name,
@@ -423,10 +362,8 @@ auto rewrite_content_control_with_table(
         return false;
     }
 
-    clear_node_children(content);
-
     if (kind == featherdoc::content_control_kind::table_cell) {
-        auto cell = content.append_child("w:tc");
+        auto cell = featherdoc::detail::checked_append_xml_element(content, "w:tc");
         if (cell == pugi::xml_node{} || !append_plain_text_table(cell, rows)) {
             set_last_error(last_error_info,
                            std::make_error_code(std::errc::not_enough_memory),
@@ -445,7 +382,6 @@ auto rewrite_content_control_with_table(
             return false;
         }
 
-        clear_content_control_placeholder_flag(content_control);
         return true;
     }
 
@@ -457,32 +393,6 @@ auto rewrite_content_control_with_table(
         return false;
     }
 
-    clear_content_control_placeholder_flag(content_control);
-    return true;
-}
-
-template <typename RewriteContentControl>
-bool replace_content_control_by_tag_or_alias_in_node(
-    featherdoc::document_error_info &last_error_info, pugi::xml_node node,
-    std::string_view entry_name, std::string_view value, bool match_tag,
-    std::size_t &replaced, RewriteContentControl rewrite_content_control) {
-    for (auto current = node.first_child(); current != pugi::xml_node{};) {
-        if (std::string_view{current.name()} == "w:sdt" &&
-            content_control_matches_tag_or_alias(current, value, match_tag)) {
-            const auto next = featherdoc::detail::next_xml_node_preorder(
-                node, current, false);
-            if (!rewrite_content_control(last_error_info, entry_name,
-                                         current)) {
-                return false;
-            }
-            ++replaced;
-            current = next;
-            continue;
-        }
-
-        current = featherdoc::detail::next_xml_node_preorder(node, current);
-    }
-
     return true;
 }
 
@@ -492,103 +402,47 @@ namespace featherdoc {
 
 auto replace_content_control_with_paragraphs_by_tag_or_alias_in_part(
     featherdoc::document_error_info &last_error_info,
+    featherdoc::detail::xml_handle_lifetime &handle_lifetime,
     pugi::xml_document &document, std::string_view entry_name,
     std::string_view value, const std::vector<std::string> &paragraphs,
     bool match_tag) -> std::size_t {
-    if (value.empty()) {
-        set_last_error(last_error_info,
-                       std::make_error_code(std::errc::invalid_argument),
-                       match_tag ? "content control tag must not be empty"
-                                 : "content control alias must not be empty",
-                       std::string{entry_name});
-        return 0U;
-    }
-
-    std::size_t replaced = 0U;
-    const auto rewrite =
-        [&paragraphs](featherdoc::document_error_info &current_last_error,
-                      std::string_view current_entry_name,
-                      pugi::xml_node content_control) {
+    return replace_matching_content_controls(
+        last_error_info, handle_lifetime, document, entry_name, value, match_tag,
+        [&](const auto &target) {
             return rewrite_content_control_with_paragraphs(
-                current_last_error, current_entry_name, content_control,
-                paragraphs);
-        };
-    if (!replace_content_control_by_tag_or_alias_in_node(
-            last_error_info, document, entry_name, value, match_tag, replaced,
-            rewrite)) {
-        return replaced;
-    }
-
-    last_error_info.clear();
-    return replaced;
+                last_error_info, entry_name, target, paragraphs);
+        });
 }
 
 auto replace_content_control_with_table_rows_by_tag_or_alias_in_part(
     featherdoc::document_error_info &last_error_info,
+    featherdoc::detail::xml_handle_lifetime &handle_lifetime,
     pugi::xml_document &document, std::string_view entry_name,
     std::string_view value, const std::vector<std::vector<std::string>> &rows,
     bool match_tag) -> std::size_t {
-    if (value.empty()) {
-        set_last_error(last_error_info,
-                       std::make_error_code(std::errc::invalid_argument),
-                       match_tag ? "content control tag must not be empty"
-                                 : "content control alias must not be empty",
-                       std::string{entry_name});
-        return 0U;
-    }
-
-    std::size_t replaced = 0U;
-    const auto rewrite =
-        [&rows](featherdoc::document_error_info &current_last_error,
-                std::string_view current_entry_name,
-                pugi::xml_node content_control) {
+    return replace_matching_content_controls(
+        last_error_info, handle_lifetime, document, entry_name, value, match_tag,
+        [&](const auto &target) {
             return rewrite_content_control_with_table_rows(
-                current_last_error, current_entry_name, content_control, rows);
-        };
-    if (!replace_content_control_by_tag_or_alias_in_node(
-            last_error_info, document, entry_name, value, match_tag, replaced,
-            rewrite)) {
-        return replaced;
-    }
-
-    last_error_info.clear();
-    return replaced;
+                last_error_info, entry_name, target, rows);
+        });
 }
 
 auto replace_content_control_with_table_by_tag_or_alias_in_part(
     featherdoc::document_error_info &last_error_info,
+    featherdoc::detail::xml_handle_lifetime &handle_lifetime,
     pugi::xml_document &document, std::string_view entry_name,
     std::string_view value, const std::vector<std::vector<std::string>> &rows,
     bool match_tag) -> std::size_t {
-    if (value.empty()) {
-        set_last_error(last_error_info,
-                       std::make_error_code(std::errc::invalid_argument),
-                       match_tag ? "content control tag must not be empty"
-                                 : "content control alias must not be empty",
-                       std::string{entry_name});
+    if (!value.empty() && !validate_plain_text_table_rows(last_error_info, entry_name, rows)) {
         return 0U;
     }
-
-    if (!validate_plain_text_table_rows(last_error_info, entry_name, rows)) {
-        return 0U;
-    }
-
-    std::size_t replaced = 0U;
-    const auto rewrite =
-        [&rows](featherdoc::document_error_info &current_last_error,
-                std::string_view current_entry_name,
-                pugi::xml_node content_control) {
+    return replace_matching_content_controls(
+        last_error_info, handle_lifetime, document, entry_name, value, match_tag,
+        [&](const auto &target) {
             return rewrite_content_control_with_table(
-                current_last_error, current_entry_name, content_control, rows);
-        };
-    if (!replace_content_control_by_tag_or_alias_in_node(
-            last_error_info, document, entry_name, value, match_tag, replaced,
-            rewrite)) {
-        return replaced;
-    }
-
-    last_error_info.clear();
-    return replaced;
+                last_error_info, entry_name, target, rows);
+        });
 }
 
 } // namespace featherdoc

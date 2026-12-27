@@ -30,6 +30,8 @@
                 ${PROJECT_BINARY_DIR}
                 -WorkingDir
                 ${CMAKE_CURRENT_BINARY_DIR}/edit_document_from_plan_table_position_plan
+                -CliPath
+                $<TARGET_FILE:featherdoc_cli>
             )
 
             add_test(
@@ -47,6 +49,8 @@
                 ${PROJECT_BINARY_DIR}
                 -WorkingDir
                 ${CMAKE_CURRENT_BINARY_DIR}/edit_document_from_plan_numbering_catalog
+                -CliPath
+                $<TARGET_FILE:featherdoc_cli>
             )
 
             add_test(

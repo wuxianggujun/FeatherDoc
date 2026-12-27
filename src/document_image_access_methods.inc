@@ -167,19 +167,21 @@ bool Document::extract_drawing_image_from_part(
         return false;
     }
 
-    std::string image_data;
+    const auto &source_path =
+        this->has_source_archive ? this->extension_state().source_archive_io_path
+                                 : this->document_path;
     for (auto part = this->image_parts.rbegin();
          part != this->image_parts.rend(); ++part) {
         if (package_part_names_equivalent(part->entry_name,
                                           images[image_index].entry_name)) {
-            image_data = part->data;
-            break;
+            return detail::write_extracted_image(output_path, source_path,
+                                                 part->data, last_error_info);
         }
     }
 
-    if (image_data.empty()) {
-        const auto &source_archive_io_path =
-            this->extension_state().source_archive_io_path;
+    std::string image_data;
+    {
+        const auto &source_archive_io_path = source_path;
         if (!this->has_source_archive || source_archive_io_path.empty()) {
             set_last_error(
                 this->last_error_info,
@@ -246,41 +248,8 @@ bool Document::extract_drawing_image_from_part(
         }
     }
 
-    if (const auto parent_path = output_path.parent_path();
-        !parent_path.empty()) {
-        std::error_code filesystem_error;
-        std::filesystem::create_directories(parent_path, filesystem_error);
-        if (filesystem_error) {
-            set_last_error(this->last_error_info, filesystem_error,
-                           "failed to create output directory '" +
-                               featherdoc::detail::path_to_utf8(parent_path) +
-                               "' for drawing image extraction",
-                           featherdoc::detail::path_to_utf8(output_path));
-            return false;
-        }
-    }
-
-    std::ofstream stream(output_path, std::ios::binary | std::ios::trunc);
-    if (!stream) {
-        set_last_error(
-            this->last_error_info, std::make_error_code(std::errc::io_error),
-            "failed to open output file for drawing image extraction",
-            featherdoc::detail::path_to_utf8(output_path));
-        return false;
-    }
-
-    stream.write(image_data.data(),
-                 static_cast<std::streamsize>(image_data.size()));
-    if (!stream.good()) {
-        set_last_error(this->last_error_info,
-                       std::make_error_code(std::errc::io_error),
-                       "failed while writing extracted drawing image data",
-                       featherdoc::detail::path_to_utf8(output_path));
-        return false;
-    }
-
-    this->last_error_info.clear();
-    return true;
+    return detail::write_extracted_image(output_path, source_path, image_data,
+                                         last_error_info);
 }
 
 bool Document::extract_drawing_image(
