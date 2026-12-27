@@ -20,6 +20,9 @@ performance.
 
 ### Fixed
 
+- Resolve the thread dependency of HarfBuzz CMake exports and locate an
+  unexported subset library alongside HarfBuzz for PDF builds and installed
+  static consumers.
 - Replace multiple template fields in a single Word run and preserve the
   document when a content-control batch fails. Prevent image extraction from
   replacing the source DOCX or an existing image.

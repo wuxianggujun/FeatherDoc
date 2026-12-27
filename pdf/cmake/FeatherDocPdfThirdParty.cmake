@@ -1,4 +1,5 @@
 include_guard(GLOBAL)
+include("${CMAKE_CURRENT_LIST_DIR}/FeatherDocPdfHarfBuzz.cmake")
 
 set(FEATHERDOC_PDF_THIRD_PARTY_DIR "" CACHE PATH
     "Optional local PDFium third_party tree for writer source fallbacks")
@@ -64,6 +65,7 @@ function(featherdoc_find_pdf_writer_packages out_base_packages out_harfbuzz)
         list(PREPEND CMAKE_PREFIX_PATH ${harfbuzz_hint_roots})
     endif()
     find_package(harfbuzz CONFIG QUIET)
+    featherdoc_find_harfbuzz_subset()
 
     set(harfbuzz_package_available FALSE)
     if(harfbuzz_FOUND AND
@@ -77,9 +79,11 @@ function(featherdoc_find_pdf_writer_packages out_base_packages out_harfbuzz)
 endfunction()
 
 function(featherdoc_add_harfbuzz_targets)
-    if(TARGET harfbuzz::harfbuzz AND
-       TARGET harfbuzz::harfbuzz-subset)
-        set(FEATHERDOC_HARFBUZZ_SUBSET_AVAILABLE TRUE PARENT_SCOPE)
+    if(TARGET harfbuzz::harfbuzz)
+        # The package lookup already checked for a matching sibling library.
+        # Do not pair a partial package with another installation's subset.
+        featherdoc_check_harfbuzz(available)
+        set(FEATHERDOC_HARFBUZZ_SUBSET_AVAILABLE ${available} PARENT_SCOPE)
         return()
     endif()
 
@@ -175,7 +179,8 @@ function(featherdoc_add_harfbuzz_targets)
         target_link_libraries(harfbuzz::harfbuzz-subset INTERFACE harfbuzz::harfbuzz)
     endif()
 
-    set(FEATHERDOC_HARFBUZZ_SUBSET_AVAILABLE TRUE PARENT_SCOPE)
+    featherdoc_check_harfbuzz(available)
+    set(FEATHERDOC_HARFBUZZ_SUBSET_AVAILABLE ${available} PARENT_SCOPE)
 endfunction()
 
 function(featherdoc_add_freetype_target)

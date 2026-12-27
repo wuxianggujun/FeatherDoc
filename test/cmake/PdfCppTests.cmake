@@ -1,4 +1,10 @@
 if(TARGET FeatherDocPdf)
+    add_test(NAME pdf_harfbuzz_package
+        COMMAND "${CMAKE_COMMAND}" -G "${CMAKE_GENERATOR}"
+            -S "${CMAKE_CURRENT_LIST_DIR}/harfbuzz_package"
+            -B "${CMAKE_CURRENT_BINARY_DIR}/harfbuzz_package")
+    featherdoc_set_test_labels(pdf_harfbuzz_package core smoke pdf)
+
     featherdoc_add_cpp_test(
         pdf_font_resolver_tests
         pdf_font_resolver

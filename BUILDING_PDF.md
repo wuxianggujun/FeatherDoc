@@ -22,6 +22,12 @@
 ZLIB、PNG 和启用时的 HarfBuzz。使用 vcpkg 时，配置扩展和消费方时都传入
 `"-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"`。
 
+Linux 上如果自行用 CMake 编译 HarfBuzz 11.3.3，在首次配置 **HarfBuzz** 时传入
+`-DCMAKE_INSTALL_INCLUDEDIR=include`，避免导出的头文件路径变成 `/harfbuzz`。
+将安装前缀加入 `CMAKE_PREFIX_PATH`。若包只导出 `harfbuzz::harfbuzz`，扩展会检查
+其头文件目录中的 `hb-subset.h` 和同一库目录中的 `harfbuzz-subset`。静态库使用方
+也需要这套依赖。可调用 `pdf_text_shaper_has_harfbuzz()` 确认是否启用了塑形。
+
 ```powershell
 cmake -S pdf -B build/writer -DCMAKE_BUILD_TYPE=Release `
   "-DCMAKE_PREFIX_PATH=$PWD/build/install" `

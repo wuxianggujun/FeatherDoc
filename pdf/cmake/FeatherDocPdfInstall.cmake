@@ -45,6 +45,11 @@ endfunction()
 
 if(FEATHERDOC_INSTALLS_PDF)
     featherdoc_install_pdf_target(FeatherDocPdf)
+    if(FEATHERDOC_PDF_LINK_STATIC AND FEATHERDOC_PDF_WITH_HARFBUZZ)
+        install(FILES "${CMAKE_CURRENT_LIST_DIR}/FeatherDocPdfHarfBuzz.cmake"
+            DESTINATION "${FEATHERDOC_PDF_CMAKEDIR}"
+            COMPONENT FeatherDocPdf EXCLUDE_FROM_ALL)
+    endif()
     list(APPEND pdf_headers
         "${FEATHERDOC_PDF_HEADERS}/pdf_document_adapter.hpp"
         "${FEATHERDOC_PDF_HEADERS}/pdf_font_resolver.hpp"

@@ -36,11 +36,6 @@ struct FloatingLineShape {
     double max_width_points{1.0};
 };
 
-void emit_line(PdfPageLayout &page, const LineState &line, double baseline_y,
-               const PdfDocumentAdapterOptions &options) {
-    emit_line_at(page, line, options.margin_left_points, baseline_y);
-}
-
 void emit_or_advance_blank_line(PdfPageLayout &page, const LineState &line,
                                 double start_x_points, double baseline_y) {
     if (!line.empty()) {

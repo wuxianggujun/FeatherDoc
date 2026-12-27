@@ -260,17 +260,10 @@ resolve_run_style(featherdoc::Document &document,
         style_properties && style_properties->run_underline.value
             ? *style_properties->run_underline.value
             : false);
-    const auto style_superscript =
-        style_properties ? style_properties->run_superscript.value
-                         : std::optional<bool>{};
-    const auto style_subscript =
-        style_properties ? style_properties->run_subscript.value
-                         : std::optional<bool>{};
-    const bool superscript =
-        run.superscript.value_or(style_superscript.value_or(false));
-    const bool subscript =
-        !superscript &&
-        run.subscript.value_or(style_subscript.value_or(false));
+    const bool superscript = run.superscript.value_or(
+        style_properties && style_properties->run_superscript.value.value_or(false));
+    const bool subscript = !superscript && run.subscript.value_or(
+        style_properties && style_properties->run_subscript.value.value_or(false));
     const bool rtl = run.rtl.value_or(
         style_properties && style_properties->run_rtl.value
             ? *style_properties->run_rtl.value

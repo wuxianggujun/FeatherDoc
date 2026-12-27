@@ -26,18 +26,22 @@ elseif("Pdf" IN_LIST FeatherDocPdf_FIND_COMPONENTS AND @FEATHERDOC_INSTALLS_PDF@
         if(NOT TARGET PNG::PNG)
             find_package(PNG QUIET)
         endif()
-        if(@FEATHERDOC_PDF_WITH_HARFBUZZ@ AND
-           (NOT TARGET harfbuzz::harfbuzz OR NOT TARGET harfbuzz::harfbuzz-subset))
-            find_package(harfbuzz CONFIG QUIET)
+        if(@FEATHERDOC_PDF_WITH_HARFBUZZ@)
+            if(NOT TARGET harfbuzz::harfbuzz)
+                find_package(harfbuzz CONFIG QUIET)
+            endif()
+            include("${CMAKE_CURRENT_LIST_DIR}/FeatherDocPdfHarfBuzz.cmake")
+            featherdoc_find_harfbuzz_subset()
+            featherdoc_check_harfbuzz(_FeatherDocPdf_harfbuzz_available)
         endif()
     endif()
     if(NOT @FEATHERDOC_PDF_LINK_STATIC@ OR
        (TARGET Freetype::Freetype AND TARGET ZLIB::ZLIB AND TARGET PNG::PNG AND
-        (NOT @FEATHERDOC_PDF_WITH_HARFBUZZ@ OR
-         (TARGET harfbuzz::harfbuzz AND TARGET harfbuzz::harfbuzz-subset))))
+        (NOT @FEATHERDOC_PDF_WITH_HARFBUZZ@ OR _FeatherDocPdf_harfbuzz_available)))
         include("${CMAKE_CURRENT_LIST_DIR}/FeatherDocPdfTargets.cmake")
         set(FeatherDocPdf_Pdf_FOUND TRUE)
     endif()
+    unset(_FeatherDocPdf_harfbuzz_available)
 endif()
 if(TARGET FeatherDoc::PdfImport)
     set(FeatherDocPdf_PdfImport_FOUND TRUE)
