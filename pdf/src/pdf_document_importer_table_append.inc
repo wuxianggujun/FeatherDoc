@@ -1,10 +1,6 @@
 [[nodiscard]] bool configure_imported_table(featherdoc::Table &table,
                                             const PdfParsedTableCandidate &source) {
     const auto column_count = table_column_count(source);
-    if (!has_consistent_row_widths(source, column_count)) {
-        return false;
-    }
-
     if (!table.has_next()) {
         return false;
     }
@@ -109,13 +105,15 @@
     diagnostic.minimum_continuation_confidence = min_continuation_confidence;
     diagnostic.is_first_block_on_page = block_index == 0U;
     diagnostic.is_near_page_top =
-        block_top_points >= 0.0 &&
+        std::isfinite(page_height_points) && page_height_points > 0.0 &&
+        block_top_points >= 0.0 && block_top_points <= page_height_points &&
         (page_height_points - block_top_points) <=
             kCrossPageTableTopOffsetThresholdPoints;
     diagnostic.has_previous_table =
-        cursor.table.has_value() && cursor.table_row_count > 0U;
+        cursor.table.has_value() && cursor.table_row_count > 0U &&
+        page_index - cursor.last_table_page <= 1U;
     diagnostic.previous_has_repeating_header =
-        !cursor.table_header_cell_texts.empty();
+        diagnostic.has_previous_table && !cursor.table_header_cell_texts.empty();
     diagnostic.source_has_repeating_header =
         !source.rows.empty() && should_mark_repeating_header_row(source);
 
@@ -197,10 +195,6 @@
     featherdoc::Table &table, std::size_t start_row_index,
     std::size_t column_count, const PdfParsedTableCandidate &source,
     std::size_t source_row_offset, std::size_t &appended_row_count) {
-    if (!has_consistent_row_widths(source, column_count)) {
-        return false;
-    }
-
     if (source_row_offset > source.rows.size()) {
         return false;
     }
@@ -292,7 +286,7 @@
     const PdfTableContinuationDiagnostic &continuation) {
     const auto column_count = table_column_count(source);
     const bool is_first_written_block = !cursor.has_written_block;
-    if (!has_consistent_row_widths(source, column_count)) {
+    if (!continuation.source_rows_consistent) {
         return TableAppendResult::failed;
     }
 

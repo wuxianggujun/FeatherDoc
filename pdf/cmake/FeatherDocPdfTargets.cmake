@@ -3,16 +3,19 @@
 # from obscuring the DOCX core build graph in the top-level project file.
 include_guard(GLOBAL)
 
+get_filename_component(FEATHERDOC_PDF_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 set(FEATHERDOC_PDF_WRITER_PACKAGES_AVAILABLE FALSE)
 set(FEATHERDOC_PDF_WITH_HARFBUZZ FALSE)
+set(FEATHERDOC_PDF_ABI_VERSION
+    "${FeatherDoc_VERSION_MAJOR}.${FeatherDoc_VERSION_MINOR}")
 
 if(FEATHERDOC_BUILD_PDF)
     include("${CMAKE_CURRENT_LIST_DIR}/FeatherDocPdfio.cmake")
     include("${CMAKE_CURRENT_LIST_DIR}/FeatherDocPdfThirdParty.cmake")
+    featherdoc_add_pdfio_object_library(featherdoc_pdfio_objects)
     featherdoc_find_pdf_writer_packages(
         FEATHERDOC_PDF_BASE_PACKAGES_AVAILABLE
         FEATHERDOC_PDF_HARFBUZZ_PACKAGE_AVAILABLE)
-    featherdoc_add_pdfio_object_library(featherdoc_pdfio_objects)
     featherdoc_add_freetype_target()
     featherdoc_add_png_target(featherdoc_png)
     featherdoc_add_harfbuzz_targets()
@@ -22,20 +25,20 @@ if(FEATHERDOC_BUILD_PDF)
         featherdoc_pdfio_objects PRIVATE PNG::PNG ZLIB::ZLIB)
 
     add_library(FeatherDocPdf
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdf_document_adapter.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdf_document_adapter_headers.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdf_document_adapter_images.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdf_document_adapter_paragraphs.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdf_document_adapter_render.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdf_document_adapter_table_borders.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdf_document_adapter_table_layout.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdf_document_adapter_tables.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdf_document_adapter_text.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdf_font_resolver.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdf_font_subset.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdf_text_metrics.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdf_text_shaper.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdf_writer.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdf_document_adapter.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdf_document_adapter_headers.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdf_document_adapter_images.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdf_document_adapter_paragraphs.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdf_document_adapter_render.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdf_document_adapter_table_borders.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdf_document_adapter_table_layout.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdf_document_adapter_tables.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdf_document_adapter_text.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdf_font_resolver.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdf_font_subset.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdf_text_metrics.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdf_text_shaper.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdf_writer.cpp"
         $<TARGET_OBJECTS:featherdoc_pdfio_objects>
     )
     add_library(FeatherDoc::Pdf ALIAS FeatherDocPdf)
@@ -45,8 +48,8 @@ if(FEATHERDOC_BUILD_PDF)
         CXX_EXTENSIONS NO
         CXX_STANDARD_REQUIRED YES
         EXPORT_NAME Pdf
-        VERSION ${PROJECT_VERSION}
-        SOVERSION ${PROJECT_VERSION_MAJOR}
+        VERSION ${FeatherDoc_VERSION}
+        SOVERSION ${FEATHERDOC_PDF_ABI_VERSION}
     )
 
     if(WIN32)
@@ -56,7 +59,7 @@ if(FEATHERDOC_BUILD_PDF)
 
     target_include_directories(FeatherDocPdf
         PUBLIC
-            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+            $<BUILD_INTERFACE:${FEATHERDOC_PDF_ROOT}/include>
             $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
         PRIVATE
             $<BUILD_INTERFACE:${FEATHERDOC_RESOLVED_PDFIO_SOURCE_DIR}>
@@ -98,7 +101,6 @@ endif()
 
 if(FEATHERDOC_BUILD_PDF_IMPORT)
     include("${CMAKE_CURRENT_LIST_DIR}/FeatherDocPdfium.cmake")
-    include("${CMAKE_CURRENT_LIST_DIR}/FeatherDocPdfThirdParty.cmake")
 
     if(FEATHERDOC_PDFIUM_PROVIDER STREQUAL "auto")
         featherdoc_try_find_pdfium_package(pdfium_package_target)
@@ -143,8 +145,8 @@ if(FEATHERDOC_BUILD_PDF_IMPORT)
     message(STATUS "Using PDFium provider: ${FEATHERDOC_RESOLVED_PDFIUM_PROVIDER}")
 
     add_library(FeatherDocPdfImport
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdf_document_importer.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/pdf/pdfium_parser.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdf_document_importer.cpp"
+        "${FEATHERDOC_PDF_ROOT}/src/pdfium_parser.cpp"
     )
     add_library(FeatherDoc::PdfImport ALIAS FeatherDocPdfImport)
 
@@ -153,8 +155,8 @@ if(FEATHERDOC_BUILD_PDF_IMPORT)
         CXX_EXTENSIONS NO
         CXX_STANDARD_REQUIRED YES
         EXPORT_NAME PdfImport
-        VERSION ${PROJECT_VERSION}
-        SOVERSION ${PROJECT_VERSION_MAJOR}
+        VERSION ${FeatherDoc_VERSION}
+        SOVERSION ${FEATHERDOC_PDF_ABI_VERSION}
     )
 
     if(WIN32)
@@ -164,7 +166,7 @@ if(FEATHERDOC_BUILD_PDF_IMPORT)
 
     target_include_directories(FeatherDocPdfImport
         PUBLIC
-            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+            $<BUILD_INTERFACE:${FEATHERDOC_PDF_ROOT}/include>
             $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
     )
     target_link_libraries(FeatherDocPdfImport
@@ -180,3 +182,5 @@ if(FEATHERDOC_BUILD_PDF_IMPORT)
         target_compile_options(FeatherDocPdfImport PRIVATE -Wall -Wextra -Wpedantic)
     endif()
 endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/FeatherDocPdfInstall.cmake")

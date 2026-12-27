@@ -314,7 +314,8 @@ $englishApiIndexPath = Join-Path $resolvedRepoRoot "docs\en\api\index.rst"
 $chineseApiIndexPath = Join-Path $resolvedRepoRoot "docs\zh-CN\api\index.rst"
 $changelogPath = Join-Path $resolvedRepoRoot "CHANGELOG.md"
 $cmakeListsPath = Join-Path $resolvedRepoRoot "CMakeLists.txt"
-$pdfImporterHeaderPath = Join-Path $resolvedRepoRoot "include\featherdoc\pdf\pdf_document_importer.hpp"
+$pdfInstallPath = Join-Path $resolvedRepoRoot "pdf\cmake\FeatherDocPdfInstall.cmake"
+$pdfImporterHeaderPath = Join-Path $resolvedRepoRoot "pdf\include\featherdoc\pdf\pdf_document_importer.hpp"
 $cliCommandSupportPath = Join-Path $resolvedRepoRoot "cli\featherdoc_cli_command_support.hpp"
 $pdfCliImportCommandsPath = Join-Path $resolvedRepoRoot "cli\featherdoc_cli_pdf_import_commands.cpp"
 $pdfCliImportOutputPath = Join-Path $resolvedRepoRoot "cli\featherdoc_cli_pdf_import_output.cpp"
@@ -329,6 +330,7 @@ $englishApiIndexText = Get-Content -Raw -Encoding UTF8 -LiteralPath $englishApiI
 $chineseApiIndexText = Get-Content -Raw -Encoding UTF8 -LiteralPath $chineseApiIndexPath
 $changelogText = Get-Content -Raw -Encoding UTF8 -LiteralPath $changelogPath
 $cmakeListsText = Get-Content -Raw -Encoding UTF8 -LiteralPath $cmakeListsPath
+$pdfInstallText = Get-Content -Raw -Encoding UTF8 -LiteralPath $pdfInstallPath
 $pdfImporterHeaderText = Get-Content -Raw -Encoding UTF8 -LiteralPath $pdfImporterHeaderPath
 $cliCommandSupportText = Get-Content -Raw -Encoding UTF8 -LiteralPath $cliCommandSupportPath
 $pdfCliImportCommandsText = Get-Content -Raw -Encoding UTF8 -LiteralPath $pdfCliImportCommandsPath
@@ -994,20 +996,20 @@ Assert-DoesNotContainText `
     -Text $englishPdfWorkflowDocsText `
     -UnexpectedText "--min-table-continuation-confidence <count>" `
     -Label "docs/en/api/pdf_workflow.rst"
-Assert-ContainsText -Text $cmakeListsText -ExpectedText 'docs/en/api/pdf_workflow.rst' -Label "CMakeLists.txt"
-Assert-ContainsText -Text $cmakeListsText -ExpectedText 'docs/zh-CN/api/pdf_workflow.rst' -Label "CMakeLists.txt"
+Assert-DoesNotContainText -Text $cmakeListsText -UnexpectedText 'pdf_workflow.rst' -Label "CMakeLists.txt"
+Assert-ContainsText -Text $pdfInstallText -ExpectedText 'COMPONENT FeatherDocPdf EXCLUDE_FROM_ALL' -Label $pdfInstallPath
 Assert-DoesNotContainText -Text $cmakeListsText -UnexpectedText 'docs/pdf_export.rst' -Label "CMakeLists.txt"
 Assert-DoesNotContainText -Text $cmakeListsText -UnexpectedText 'docs/pdf_import.rst' -Label "CMakeLists.txt"
 Assert-DoesNotContainText -Text $cmakeListsText -UnexpectedText 'docs/pdf_import_json_diagnostics.rst' -Label "CMakeLists.txt"
 Assert-DoesNotContainText -Text $cmakeListsText -UnexpectedText 'docs/pdf_import_scope.rst' -Label "CMakeLists.txt"
 Assert-CMakeInstallFilesToDestination `
-    -Text $cmakeListsText `
+    -Text $pdfInstallText `
     -ExpectedFiles $englishPdfInstalledDocs `
-    -Destination '${FEATHERDOC_INSTALL_DATADIR}/docs/en/api' `
-    -Label "CMakeLists.txt"
+    -Destination '${FEATHERDOC_PDF_DATADIR}/docs/en/api' `
+    -Label $pdfInstallPath
 Assert-CMakeInstallFilesToDestination `
-    -Text $cmakeListsText `
+    -Text $pdfInstallText `
     -ExpectedFiles $chinesePdfInstalledDocs `
-    -Destination '${FEATHERDOC_INSTALL_DATADIR}/docs/zh-CN/api' `
-    -Label "CMakeLists.txt"
+    -Destination '${FEATHERDOC_PDF_DATADIR}/docs/zh-CN/api' `
+    -Label $pdfInstallPath
 Write-Host "PDF import docs contract passed."

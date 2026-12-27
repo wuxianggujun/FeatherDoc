@@ -22,16 +22,18 @@ if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
 }
 
 $resolvedRepoRoot = (Resolve-Path $RepoRoot).Path
-$fontResolverPath = Join-Path $resolvedRepoRoot "src\pdf\pdf_font_resolver.cpp"
+$fontResolverPath = Join-Path $resolvedRepoRoot "pdf\src\pdf_font_resolver.cpp"
 $fontResolverTestsPath = Join-Path $resolvedRepoRoot "test\pdf_font_resolver_tests.cpp"
-$adapterFontTestsPath = Join-Path $resolvedRepoRoot "test\pdf_document_adapter_font_tests.cpp"
-$tableLayoutPath = Join-Path $resolvedRepoRoot "src\pdf\pdf_document_adapter_table_layout.cpp"
-$tableLayoutHeaderPath = Join-Path $resolvedRepoRoot "src\pdf\pdf_document_adapter_table_layout.hpp"
-$tableEmitterPath = Join-Path $resolvedRepoRoot "src\pdf\pdf_document_adapter_tables.cpp"
+$adapterFontTestsPath = Join-Path $resolvedRepoRoot "test\pdf_document_adapter_table_text_layout_tests.cpp"
+$adapterTableTestsPath = Join-Path $resolvedRepoRoot "test\pdf_document_adapter_table_layout_tests.cpp"
+$tableLayoutPath = Join-Path $resolvedRepoRoot "pdf\src\pdf_document_adapter_table_layout.cpp"
+$tableLayoutHeaderPath = Join-Path $resolvedRepoRoot "pdf\src\pdf_document_adapter_table_layout.hpp"
+$tableEmitterPath = Join-Path $resolvedRepoRoot "pdf\src\pdf_document_adapter_tables.cpp"
 
 $fontResolverText = Get-Content -Raw -LiteralPath $fontResolverPath
 $fontResolverTestsText = Get-Content -Raw -LiteralPath $fontResolverTestsPath
 $adapterFontTestsText = Get-Content -Raw -LiteralPath $adapterFontTestsPath
+$adapterTableTestsText = Get-Content -Raw -LiteralPath $adapterTableTestsPath
 $tableLayoutText = Get-Content -Raw -LiteralPath $tableLayoutPath
 $tableLayoutHeaderText = Get-Content -Raw -LiteralPath $tableLayoutHeaderPath
 $tableEmitterText = Get-Content -Raw -LiteralPath $tableEmitterPath
@@ -64,11 +66,11 @@ Assert-ContainsText -Text $adapterFontTestsText -ExpectedText "CHECK_EQ(bullet_r
     -Message "Adapter font tests should assert bullet prefixes use the East Asia font family."
 Assert-ContainsText -Text $adapterFontTestsText -ExpectedText "CHECK_EQ(bullet_run->font_file_path, cjk_font)" `
     -Message "Adapter font tests should assert bullet prefixes use the CJK font path."
-Assert-ContainsText -Text $adapterFontTestsText -ExpectedText "document PDF adapter keeps exact-height table header text visible" `
+Assert-ContainsText -Text $adapterTableTestsText -ExpectedText "document PDF adapter keeps exact-height table header text visible" `
     -Message "Adapter font tests should keep exact-height repeated table header coverage."
-Assert-ContainsText -Text $adapterFontTestsText -ExpectedText "CHECK(rows.set_repeats_header())" `
+Assert-ContainsText -Text $adapterTableTestsText -ExpectedText "CHECK(rows.set_repeats_header())" `
     -Message "Adapter font tests should mark the table header rows as repeated."
-Assert-ContainsText -Text $adapterFontTestsText -ExpectedText 'CHECK(page_has_text(layout.pages.front(), "Merged banner"))' `
+Assert-ContainsText -Text $adapterTableTestsText -ExpectedText 'CHECK(page_has_text(layout.pages.front(), "Merged banner"))' `
     -Message "Adapter font tests should assert the merged exact-height header remains visible."
 
 Assert-ContainsText -Text $tableLayoutHeaderText -ExpectedText "spanned_row_bottom" `

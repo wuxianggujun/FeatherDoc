@@ -73,7 +73,8 @@ std::size_t TemplatePart::set_content_control_form_state_by_alias(
 
 std::size_t TemplatePart::replace_content_control_with_paragraphs_by_tag(
     std::string_view tag, const std::vector<std::string> &paragraphs) {
-    if (this->xml_document == nullptr || this->last_error_info == nullptr) {
+    if (this->xml_document == nullptr || this->last_error_info == nullptr ||
+        this->owner == nullptr) {
         if (this->last_error_info != nullptr) {
             set_last_error(*this->last_error_info,
                            std::make_error_code(std::errc::invalid_argument),
@@ -84,13 +85,15 @@ std::size_t TemplatePart::replace_content_control_with_paragraphs_by_tag(
     }
 
     return replace_content_control_with_paragraphs_by_tag_or_alias_in_part(
-        *this->last_error_info, *this->xml_document, this->entry_name_storage,
+        *this->last_error_info, *this->owner->xml_handle_lifetime,
+        *this->xml_document, this->entry_name_storage,
         tag, paragraphs, true);
 }
 
 std::size_t TemplatePart::replace_content_control_with_paragraphs_by_alias(
     std::string_view alias, const std::vector<std::string> &paragraphs) {
-    if (this->xml_document == nullptr || this->last_error_info == nullptr) {
+    if (this->xml_document == nullptr || this->last_error_info == nullptr ||
+        this->owner == nullptr) {
         if (this->last_error_info != nullptr) {
             set_last_error(*this->last_error_info,
                            std::make_error_code(std::errc::invalid_argument),
@@ -101,13 +104,15 @@ std::size_t TemplatePart::replace_content_control_with_paragraphs_by_alias(
     }
 
     return replace_content_control_with_paragraphs_by_tag_or_alias_in_part(
-        *this->last_error_info, *this->xml_document, this->entry_name_storage,
+        *this->last_error_info, *this->owner->xml_handle_lifetime,
+        *this->xml_document, this->entry_name_storage,
         alias, paragraphs, false);
 }
 
 std::size_t TemplatePart::replace_content_control_with_table_rows_by_tag(
     std::string_view tag, const std::vector<std::vector<std::string>> &rows) {
-    if (this->xml_document == nullptr || this->last_error_info == nullptr) {
+    if (this->xml_document == nullptr || this->last_error_info == nullptr ||
+        this->owner == nullptr) {
         if (this->last_error_info != nullptr) {
             set_last_error(*this->last_error_info,
                            std::make_error_code(std::errc::invalid_argument),
@@ -118,13 +123,15 @@ std::size_t TemplatePart::replace_content_control_with_table_rows_by_tag(
     }
 
     return replace_content_control_with_table_rows_by_tag_or_alias_in_part(
-        *this->last_error_info, *this->xml_document, this->entry_name_storage,
+        *this->last_error_info, *this->owner->xml_handle_lifetime,
+        *this->xml_document, this->entry_name_storage,
         tag, rows, true);
 }
 
 std::size_t TemplatePart::replace_content_control_with_table_rows_by_alias(
     std::string_view alias, const std::vector<std::vector<std::string>> &rows) {
-    if (this->xml_document == nullptr || this->last_error_info == nullptr) {
+    if (this->xml_document == nullptr || this->last_error_info == nullptr ||
+        this->owner == nullptr) {
         if (this->last_error_info != nullptr) {
             set_last_error(*this->last_error_info,
                            std::make_error_code(std::errc::invalid_argument),
@@ -135,13 +142,15 @@ std::size_t TemplatePart::replace_content_control_with_table_rows_by_alias(
     }
 
     return replace_content_control_with_table_rows_by_tag_or_alias_in_part(
-        *this->last_error_info, *this->xml_document, this->entry_name_storage,
+        *this->last_error_info, *this->owner->xml_handle_lifetime,
+        *this->xml_document, this->entry_name_storage,
         alias, rows, false);
 }
 
 std::size_t TemplatePart::replace_content_control_with_table_by_tag(
     std::string_view tag, const std::vector<std::vector<std::string>> &rows) {
-    if (this->xml_document == nullptr || this->last_error_info == nullptr) {
+    if (this->xml_document == nullptr || this->last_error_info == nullptr ||
+        this->owner == nullptr) {
         if (this->last_error_info != nullptr) {
             set_last_error(*this->last_error_info,
                            std::make_error_code(std::errc::invalid_argument),
@@ -152,13 +161,15 @@ std::size_t TemplatePart::replace_content_control_with_table_by_tag(
     }
 
     return replace_content_control_with_table_by_tag_or_alias_in_part(
-        *this->last_error_info, *this->xml_document, this->entry_name_storage,
+        *this->last_error_info, *this->owner->xml_handle_lifetime,
+        *this->xml_document, this->entry_name_storage,
         tag, rows, true);
 }
 
 std::size_t TemplatePart::replace_content_control_with_table_by_alias(
     std::string_view alias, const std::vector<std::vector<std::string>> &rows) {
-    if (this->xml_document == nullptr || this->last_error_info == nullptr) {
+    if (this->xml_document == nullptr || this->last_error_info == nullptr ||
+        this->owner == nullptr) {
         if (this->last_error_info != nullptr) {
             set_last_error(*this->last_error_info,
                            std::make_error_code(std::errc::invalid_argument),
@@ -169,7 +180,8 @@ std::size_t TemplatePart::replace_content_control_with_table_by_alias(
     }
 
     return replace_content_control_with_table_by_tag_or_alias_in_part(
-        *this->last_error_info, *this->xml_document, this->entry_name_storage,
+        *this->last_error_info, *this->owner->xml_handle_lifetime,
+        *this->xml_document, this->entry_name_storage,
         alias, rows, false);
 }
 

@@ -250,8 +250,11 @@ auto load_optional_docx_xml_part(
         return true;
     }
 
-    const auto parse_result =
-        xml_document.load_buffer(xml_text.data(), xml_text.size());
+    const auto parse_result = xml_document.load_buffer(
+        xml_text.data(), xml_text.size(),
+        wordprocessingml_part_kind.has_value()
+            ? featherdoc::detail::wordprocessingml_text_parse_options
+            : pugi::parse_default);
     if (!parse_result) {
         (void)featherdoc::detail::set_xml_parse_failure(
             last_error_info, parse_result,

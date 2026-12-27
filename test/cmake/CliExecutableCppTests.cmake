@@ -18,7 +18,7 @@ if(TARGET featherdoc_cli)
         if(MSVC)
             target_compile_options(${target_name} PRIVATE /bigobj /utf-8)
         endif()
-        featherdoc_copy_runtime_dlls(${target_name})
+        featherdoc_copy_runtime_dlls(${target_name} featherdoc_cli)
 
         add_custom_command(
             TARGET ${target_name}
@@ -27,16 +27,6 @@ if(TARGET featherdoc_cli)
                 $<TARGET_FILE:featherdoc_cli>
                 $<TARGET_FILE_DIR:${target_name}>
         )
-        if(WIN32 AND BUILD_SHARED_LIBS)
-            add_custom_command(
-                TARGET ${target_name}
-                POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    $<TARGET_RUNTIME_DLLS:featherdoc_cli>
-                    $<TARGET_FILE_DIR:${target_name}>
-                COMMAND_EXPAND_LISTS
-            )
-        endif()
 
         add_dependencies(${target_name} featherdoc_cli)
         if(WIN32)
@@ -398,13 +388,19 @@ if(TARGET featherdoc_cli)
     featherdoc_set_test_labels(
         cli_template_schema_validate_schema cli template schema validate heavy)
 
-    if(NOT FEATHERDOC_BUILD_PDF OR NOT TARGET FeatherDocPdf)
+    if(NOT TARGET FeatherDocPdf OR NOT TARGET FeatherDocPdfImport)
         featherdoc_add_cli_cpp_test(
             cli_pdf_disabled_tests
             cli_pdf_disabled
             cli_pdf_disabled_tests.cpp
         )
         featherdoc_set_test_labels(cli_pdf_disabled cli smoke pdf heavy)
+        if(TARGET FeatherDocPdf)
+            target_compile_definitions(cli_pdf_disabled_tests PRIVATE FEATHERDOC_CLI_ENABLE_PDF=1)
+        endif()
+        if(TARGET FeatherDocPdfImport)
+            target_compile_definitions(cli_pdf_disabled_tests PRIVATE FEATHERDOC_CLI_ENABLE_PDF_IMPORT=1)
+        endif()
     endif()
 
     featherdoc_add_cli_cpp_test(

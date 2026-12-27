@@ -1,13 +1,13 @@
 #include <featherdoc/pdf/pdf_font_resolver.hpp>
 
 #include "pdf_file_io.hpp"
+#include "pdf_freetype_cache.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <limits>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -254,26 +254,16 @@ load_freetype_face(const std::filesystem::path &font_file_path) {
                               FreeTypeFacePtr(face)};
 }
 
+std::mutex &freetype_resolver_mutex() {
+    static std::mutex mutex;
+    return mutex;
+}
+
+// Callers hold freetype_resolver_mutex() through the last use of the face.
 [[nodiscard]] const FreeTypeFaceHandle *
 find_cached_freetype_face(const std::filesystem::path &font_file_path) {
-    if (font_file_path.empty()) {
-        return nullptr;
-    }
-
-    static std::mutex mutex;
-    static std::map<std::filesystem::path, std::optional<FreeTypeFaceHandle>>
-        cache;
-
-    const auto normalized_path =
-        std::filesystem::absolute(font_file_path).lexically_normal();
-
-    std::lock_guard<std::mutex> lock(mutex);
-    auto [entry, inserted] = cache.try_emplace(normalized_path);
-    if (inserted) {
-        entry->second = load_freetype_face(normalized_path);
-    }
-
-    return entry->second ? &*entry->second : nullptr;
+    static detail::FreeTypeCache<FreeTypeFaceHandle> cache;
+    return cache.get(font_file_path, load_freetype_face);
 }
 
 [[nodiscard]] std::vector<std::filesystem::path>
@@ -527,6 +517,7 @@ find_system_font_path(std::string_view font_family, bool bold, bool italic) {
 [[nodiscard]] std::optional<bool>
 font_path_supports_text(const std::filesystem::path &font_file_path,
                         std::string_view text) {
+    std::lock_guard lock(freetype_resolver_mutex());
     const auto *handle = find_cached_freetype_face(font_file_path);
     if (handle == nullptr || handle->face == nullptr) {
         return std::nullopt;

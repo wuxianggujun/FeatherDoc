@@ -9,8 +9,36 @@
 FeatherDoc 是一个 C++20 `.docx` 文档库，用于创建、读取、编辑、检查和重写
 Microsoft Word 文档。
 
-这个 README 只保留仓库入口。详细 API、功能说明、发布治理、PDF 研究和可视化验证
-都放到文档站里维护，避免 README 继续变成一整篇大文档。
+处理 DOCX 无需安装 Microsoft Word。PDF 导入和导出仍是实验功能，默认关闭。
+默认构建和安装只提供 Word 功能，无需 PDF 依赖。需要转换时，见
+[独立的 FeatherDocPdf 子工程](BUILDING_PDF.md)。
+
+## 快速开始
+
+准备支持 C++20 的编译器和 CMake 3.21 或更高版本。在仓库根目录使用
+PowerShell 或 Bash 运行以下命令。示例会创建并重新打开一个新文件，检查换行和
+制表符是否保留，无需准备模板。
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DBUILD_CLI=OFF
+cmake --build build --config Release --target FeatherDoc --parallel 1
+cmake --install build --config Release --prefix build/install
+cmake -S samples/quickstart -B build/quickstart -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/install"
+cmake --build build/quickstart --config Release
+ctest --test-dir build/quickstart -C Release --output-on-failure
+```
+
+看到 `create_and_reopen` 通过后，打开 `build/quickstart/hello.docx`。
+重复运行会覆盖这个示例文件。[独立项目](samples/quickstart) 通过
+`find_package(FeatherDoc CONFIG REQUIRED COMPONENTS Core)` 引入安装包，
+链接 `FeatherDoc::Core`。需要从 Qt 导出中文报表时，见
+[Qt 6 示例](samples/quickstart/qt_report.cpp) 和[构建说明](docs/zh-CN/getting_started.rst)。
+
+## 问题反馈与功能建议
+
+可以用中文或英文[查看已有问题](https://github.com/wuxianggujun/FeatherDoc/issues)或
+[提交 Bug 和功能建议](https://github.com/wuxianggujun/FeatherDoc/issues/new/choose)。
+请附上版本、系统、编译器、最小复现代码和预期结果。涉及文档内容时，只上传脱敏样例。
 
 ## 文档入口
 
@@ -21,7 +49,7 @@ Microsoft Word 文档。
 - 中文快速开始：<https://wuxianggujun.github.io/FeatherDoc/zh-CN/getting_started.html>
 - 英文快速开始：<https://wuxianggujun.github.io/FeatherDoc/en/getting_started.html>
 - Word 文档处理工作流：<https://wuxianggujun.github.io/FeatherDoc/zh-CN/word_document_workflow.html>
-- PDF 工作流：<https://wuxianggujun.github.io/FeatherDoc/zh-CN/api/pdf_workflow.html>
+- [可选扩展的 PDF 工作流](https://wuxianggujun.github.io/FeatherDoc/zh-CN/api/pdf_workflow.html)
 - 文档源码：[`docs/index.rst`](docs/index.rst)
 - 文档维护：[`docs/documentation_maintenance_zh.rst`](docs/documentation_maintenance_zh.rst)
 - 脚本任务索引：[`docs/script_task_index_zh.rst`](docs/script_task_index_zh.rst)
@@ -35,40 +63,15 @@ Microsoft Word 文档。
 - 检查字段、超链接、批注、脚注、尾注、修订、图片、样式、编号和语义差异。
 - 使用 `featherdoc_cli` 做脚本化检查和一次性改写。
 
-## 快速开始
+## 验证业务模板（可选）
 
-```bash
-cmake -S . -B build
-cmake --build build
-cmake --install build --prefix install
-```
-
-运行项目模板 smoke 路径，验证中文发票模板、按业务 JSON 渲染文档，
-并写出审查产物：
+在装有 PowerShell 7、MSVC 和 NMake 的 Windows 上，以下命令在独立目录构建 CLI 和样例，
+检查合同、标书、中文发票等模板并生成 `output/project-template-smoke/summary.md`。
+这一步跳过 Word 视觉检查。要指定 Visual Studio 版本，可在对应的开发者 PowerShell
+中运行，或把 `VSINSTALLDIR` 设为该版本的安装目录。
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\run_project_template_smoke.ps1 `
-  -ManifestPath .\samples\project_template_smoke.manifest.json `
-  -BuildDir .\build `
-  -OutputDir .\output\project-template-smoke `
-  -SkipBuild `
-  -SkipVisualSmoke
-```
-
-最小 C++ 示例：
-
-```cpp
-#include <featherdoc.hpp>
-
-int main() {
-    featherdoc::Document doc{"template.docx"};
-    if (doc.open()) {
-        return 1;
-    }
-
-    doc.body_template().replace_content_control_text_by_tag("customer", "Ada");
-    return doc.save_as("output.docx") ? 1 : 0;
-}
+pwsh -NoProfile -File ./scripts/run_project_template_smoke.ps1 -SkipVisualSmoke
 ```
 
 ## 分支策略

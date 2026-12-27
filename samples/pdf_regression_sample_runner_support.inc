@@ -96,6 +96,27 @@
             config.expected_text.emplace_back(args[++index]);
             continue;
         }
+        if (arg == "--expect-text-hex" && index + 1 < args.size()) {
+            const std::string_view hex = args[++index];
+            constexpr std::string_view digits = "0123456789abcdef";
+            if (hex.empty() || hex.size() % 2U != 0U) {
+                std::cerr << "invalid hexadecimal text expectation\n";
+                return false;
+            }
+            std::string decoded;
+            decoded.reserve(hex.size() / 2U);
+            for (std::size_t i = 0; i < hex.size(); i += 2U) {
+                const auto high = digits.find(hex[i]);
+                const auto low = digits.find(hex[i + 1U]);
+                if (high == std::string_view::npos || low == std::string_view::npos) {
+                    std::cerr << "invalid hexadecimal text expectation\n";
+                    return false;
+                }
+                decoded.push_back(static_cast<char>((high << 4U) | low));
+            }
+            config.expected_text.push_back(std::move(decoded));
+            continue;
+        }
         if (arg == "--expect-image-count" && index + 1 < args.size()) {
             config.expected_image_count =
                 static_cast<std::size_t>(std::stoull(args[++index]));
@@ -142,6 +163,7 @@
     std::cerr
         << "usage: featherdoc_pdf_regression_sample --scenario <name> "
            "--output <pdf> --expected-pages <count> "
+           "(--expect-text <text> | --expect-text-hex <utf8-hex>)... "
            "[--expect-image-count <count>] [--require-cjk-font]\n";
 }
 

@@ -1,0 +1,20 @@
+cmake_minimum_required(VERSION 3.20)
+project(FeatherDocQuickstart LANGUAGES CXX)
+
+find_package(FeatherDoc CONFIG REQUIRED COMPONENTS Core)
+add_executable(hello_docx main.cpp)
+target_link_libraries(hello_docx PRIVATE FeatherDoc::Core)
+
+enable_testing()
+add_test(NAME create_and_reopen COMMAND hello_docx)
+
+option(FEATHERDOC_QUICKSTART_QT "Build the Qt 6 report example" OFF)
+if(FEATHERDOC_QUICKSTART_QT)
+    find_package(Qt6 REQUIRED COMPONENTS Core)
+    add_executable(qt_report qt_report.cpp)
+    target_link_libraries(qt_report PRIVATE FeatherDoc::Core Qt6::Core)
+    if(MSVC)
+        target_compile_options(qt_report PRIVATE /utf-8)
+    endif()
+    add_test(NAME qt_report_roundtrip COMMAND qt_report)
+endif()

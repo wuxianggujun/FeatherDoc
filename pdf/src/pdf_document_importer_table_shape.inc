@@ -63,10 +63,42 @@
         return false;
     }
 
-    return std::all_of(source.rows.begin(), source.rows.end(),
-                       [column_count](const PdfParsedTableRow &row) {
-                           return row.cells.size() == column_count;
-                       });
+    const auto &anchors = source.column_anchor_x_points;
+    if (!anchors.empty() && anchors.size() != column_count) {
+        return false;
+    }
+    for (std::size_t i = 0; i < anchors.size(); ++i) {
+        if (!std::isfinite(anchors[i]) || (i && anchors[i] <= anchors[i - 1])) {
+            return false;
+        }
+    }
+
+    // An active cell owns a rectangle. Empty slots remain valid placeholders.
+    std::vector<std::size_t> occupied_until(column_count, 0U);
+    for (std::size_t r = 0; r < source.rows.size(); ++r) {
+        const auto &cells = source.rows[r].cells;
+        if (cells.size() != column_count) {
+            return false;
+        }
+        for (const auto &cell : cells) {
+            if (!cell.has_text) {
+                continue;
+            }
+            const auto first = cell.column_index;
+            if (first >= column_count || !cell.column_span || !cell.row_span ||
+                cell.column_span > column_count - first ||
+                cell.row_span > source.rows.size() - r) {
+                return false;
+            }
+            for (auto c = first; c < first + cell.column_span; ++c) {
+                if (occupied_until[c] > r) {
+                    return false;
+                }
+                occupied_until[c] = r + cell.row_span;
+            }
+        }
+    }
+    return true;
 }
 
 [[nodiscard]] bool have_compatible_column_anchors(
@@ -414,24 +446,6 @@
     }
 
     return PdfTableContinuationHeaderMatchKind::none;
-}
-
-[[nodiscard]] bool is_header_label_text(std::string_view text) {
-    if (text.empty() || text.size() > 24U) {
-        return false;
-    }
-
-    bool has_alpha = false;
-    for (unsigned char ch : text) {
-        if (std::isdigit(ch)) {
-            return false;
-        }
-        if (std::isalpha(ch)) {
-            has_alpha = true;
-        }
-    }
-
-    return has_alpha;
 }
 
 [[nodiscard]] bool is_header_label_cell(const PdfParsedTableCell &cell) {

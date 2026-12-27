@@ -6,6 +6,11 @@ Field, hyperlink, note, comment, and revision APIs are available on
 body, header, footer, or section part are also available on
 ``featherdoc::TemplatePart``.
 
+Pass the Word field code as ``instruction`` and the displayed value as
+``result_text``. In the development version, simple and complex field results
+follow the space, tab and line break rules in :doc:`paragraph_run`. Word may
+replace the displayed value when it recalculates the field.
+
 Typed Signature Guide
 ---------------------
 

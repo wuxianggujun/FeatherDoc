@@ -203,24 +203,6 @@ struct ParagraphFragment {
     return fragments;
 }
 
-[[nodiscard]] bool append_imported_paragraph(featherdoc::Paragraph &cursor,
-                                             bool &has_written_paragraph,
-                                             const std::string &text) {
-    if (!has_written_paragraph) {
-        if (!cursor.has_next()) {
-            return false;
-        }
-        if (!cursor.set_text(text)) {
-            return false;
-        }
-        has_written_paragraph = true;
-        return true;
-    }
-
-    cursor = cursor.insert_paragraph_after(text);
-    return cursor.has_next();
-}
-
 struct ImportBlock {
     enum class Kind { paragraph, table };
 
@@ -239,22 +221,27 @@ struct ImportCursor {
     std::vector<double> table_column_anchor_x_points;
     std::vector<std::string> table_header_cell_texts;
     bool has_written_block{false};
+    std::size_t last_table_page{0U};
 };
 
 enum class TableAppendResult { failed, created, merged };
 
-[[nodiscard]] std::vector<ImportBlock> build_import_blocks(
+[[nodiscard]] std::optional<std::vector<ImportBlock>> build_import_blocks(
     const PdfParsedPage &page, bool import_table_candidates_as_tables) {
     std::vector<ImportBlock> blocks;
     blocks.reserve(page.paragraphs.size() + page.table_candidates.size());
 
     if (!page.content_blocks.empty()) {
+        std::vector<bool> paragraphs_seen(page.paragraphs.size());
+        std::vector<bool> tables_seen(page.table_candidates.size());
         for (const auto &content_block : page.content_blocks) {
             if (content_block.kind ==
                 PdfParsedContentBlockKind::paragraph) {
-                if (content_block.source_index >= page.paragraphs.size()) {
-                    continue;
+                if (content_block.source_index >= paragraphs_seen.size() ||
+                    paragraphs_seen[content_block.source_index]) {
+                    return std::nullopt;
                 }
+                paragraphs_seen[content_block.source_index] = true;
 
                 const auto &paragraph = page.paragraphs[content_block.source_index];
                 for (auto &fragment : build_paragraph_fragments(
@@ -267,10 +254,13 @@ enum class TableAppendResult { failed, created, merged };
                 continue;
             }
 
-            if (!import_table_candidates_as_tables ||
-                content_block.source_index >= page.table_candidates.size()) {
-                continue;
+            if (content_block.kind != PdfParsedContentBlockKind::table_candidate ||
+                !import_table_candidates_as_tables ||
+                content_block.source_index >= tables_seen.size() ||
+                tables_seen[content_block.source_index]) {
+                return std::nullopt;
             }
+            tables_seen[content_block.source_index] = true;
 
             const auto &table = page.table_candidates[content_block.source_index];
             blocks.push_back(ImportBlock{

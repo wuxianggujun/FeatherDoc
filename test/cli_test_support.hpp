@@ -247,6 +247,9 @@ void append_windows_command_line_argument(std::wstring_view argument,
 #endif
 
 auto cli_binary_path() -> fs::path {
+#ifdef FEATHERDOC_TEST_CLI_PATH
+    return fs::u8path(FEATHERDOC_TEST_CLI_PATH);
+#else
     static const fs::path executable_path = []() {
         const fs::path binary_directory = test_binary_directory();
         const fs::path local_candidate = binary_directory / cli_binary_name();
@@ -274,6 +277,7 @@ auto cli_binary_path() -> fs::path {
     }();
 
     return executable_path;
+#endif
 }
 
 

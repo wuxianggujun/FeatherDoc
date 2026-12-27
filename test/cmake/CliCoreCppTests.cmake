@@ -237,15 +237,17 @@ target_include_directories(
 featherdoc_set_test_labels(
     cli_run_recipe_parse cli smoke cli_smoke review)
 
-featherdoc_add_cpp_test(
-    cli_pdf_parse_tests
-    cli_pdf_parse
-    cli_pdf_parse_tests.cpp
-    ${PROJECT_SOURCE_DIR}/cli/featherdoc_cli_pdf_parse.cpp
-    ${PROJECT_SOURCE_DIR}/cli/featherdoc_cli_parse.cpp
-)
-target_include_directories(cli_pdf_parse_tests PRIVATE ${PROJECT_SOURCE_DIR}/cli)
-featherdoc_set_test_labels(cli_pdf_parse cli smoke cli_smoke pdf)
+if(TARGET FeatherDocPdf OR TARGET FeatherDocPdfImport)
+    featherdoc_add_cpp_test(
+        cli_pdf_parse_tests
+        cli_pdf_parse
+        cli_pdf_parse_tests.cpp
+        ${PROJECT_SOURCE_DIR}/cli/featherdoc_cli_pdf_parse.cpp
+        ${PROJECT_SOURCE_DIR}/cli/featherdoc_cli_parse.cpp
+    )
+    target_include_directories(cli_pdf_parse_tests PRIVATE ${PROJECT_SOURCE_DIR}/cli)
+    featherdoc_set_test_labels(cli_pdf_parse cli smoke cli_smoke pdf)
+endif()
 
 featherdoc_add_cpp_test(
     cli_domain_parse_tests

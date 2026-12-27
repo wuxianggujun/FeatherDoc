@@ -390,3 +390,46 @@ TEST_CASE("PDFium parser detects invoice grid table candidate") {
     CHECK(featherdoc::test_support::contains_text(table.rows[4].cells[3].text,
                                                   "USD 135"));
 }
+
+TEST_CASE("PDFium parser handles isolated and adjacent tables without sharing rows") {
+    using namespace featherdoc::pdf;
+    PdfDocumentLayout layout;
+    auto &page = layout.pages.emplace_back();
+    page.size = PdfPageSize::letter_portrait();
+    const auto add = [&](double y, const char *a, const char *b, const char *c) {
+        double x = 86;
+        for (const auto *text : {a, b, c}) {
+            page.text_runs.push_back(featherdoc::test_support::make_pdf_text_run(x, y, text));
+            x += 132;
+        }
+    };
+    bool adjacent = false;
+    SUBCASE("two rows without surrounding paragraphs") {
+        add(670, "Item", "Owner", "Due");
+        add(638, "INV-2026-05", "QA Team", "2026-05-14");
+    }
+    SUBCASE("the second table starts at a different row pitch") {
+        adjacent = true;
+        add(690, "A1", "A2", "A3");
+        add(668, "B1", "B2", "B3");
+        add(646, "C1", "C2", "C3");
+        add(606, "D1", "D2", "D3");
+        add(566, "E1", "E2", "E3");
+        add(526, "F1", "F2", "F3");
+    }
+    const auto path = std::filesystem::current_path() / "featherdoc-table-boundaries.pdf";
+    const auto write = PdfioGenerator{}.write(layout, path, {});
+    REQUIRE_MESSAGE(write.success, write.error_message);
+    const auto parsed = PdfiumParser{}.parse(path, {});
+    std::filesystem::remove(path);
+    REQUIRE_MESSAGE(parsed.success, parsed.error_message);
+    REQUIRE_EQ(parsed.document.pages.size(), 1U);
+    const auto &tables = parsed.document.pages.front().table_candidates;
+    REQUIRE_EQ(tables.size(), adjacent ? 2U : 1U);
+    CHECK_EQ(tables[0].rows.size(), adjacent ? 3U : 2U);
+    if (adjacent) {
+        REQUIRE_EQ(tables[1].rows.size(), 3U);
+        REQUIRE_FALSE(tables[1].rows.front().cells.empty());
+        CHECK(tables[1].rows.front().cells.front().text.starts_with("D1"));
+    }
+}

@@ -1592,6 +1592,40 @@ TEST_CASE("paragraph text revisions invalidate retained body handles") {
     fs::remove(replace_target);
 }
 
+TEST_CASE("notes comments and revisions round-trip standalone whitespace") {
+    const auto path = std::filesystem::current_path() / "review_space_roundtrip.docx";
+    featherdoc::Document doc(path);
+    REQUIRE_FALSE(doc.create_empty());
+    REQUIRE_EQ(doc.append_footnote("Footnote", "  "), 1U);
+    REQUIRE_EQ(doc.append_endnote("Endnote", " \n  "), 1U);
+    REQUIRE_EQ(doc.append_comment("Anchor\t \r\ntext", " "), 1U);
+    REQUIRE_EQ(doc.append_insertion_revision("  "), 1U);
+    REQUIRE_EQ(doc.append_deletion_revision(" \t\t  "), 1U);
+    REQUIRE_FALSE(doc.save());
+    const auto xml = read_test_docx_entry(path, test_document_xml_entry);
+    CHECK_NE(xml.find("<w:tab"), std::string::npos);
+    CHECK_NE(xml.find(R"(<w:delText xml:space="preserve">  </w:delText>)"), std::string::npos);
+
+    featherdoc::Document reopened(path);
+    REQUIRE_FALSE(reopened.open());
+    const auto footnotes = reopened.list_footnotes();
+    const auto endnotes = reopened.list_endnotes();
+    const auto comments = reopened.list_comments();
+    const auto revisions = reopened.list_revisions();
+    REQUIRE_EQ(footnotes.size(), 1U);
+    REQUIRE_EQ(endnotes.size(), 1U);
+    REQUIRE_EQ(comments.size(), 1U);
+    REQUIRE_EQ(revisions.size(), 2U);
+    CHECK_EQ(footnotes.front().text, "  ");
+    CHECK_EQ(endnotes.front().text, " \n  ");
+    REQUIRE(comments.front().anchor_text.has_value());
+    CHECK_EQ(*comments.front().anchor_text, "Anchor\t \ntext");
+    CHECK_EQ(comments.front().text, " ");
+    CHECK_EQ(revisions[0].text, "  ");
+    CHECK_EQ(revisions[1].text, " \t\t  ");
+    std::filesystem::remove(path);
+}
+
 TEST_CASE("run revision text preserves leading and trailing whitespace") {
     namespace fs = std::filesystem;
 

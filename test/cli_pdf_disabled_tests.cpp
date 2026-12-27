@@ -35,4 +35,17 @@ TEST_CASE("cli does not expose export-pdf when pdf support is disabled") {
 }
 #endif
 
+#if !defined(FEATHERDOC_CLI_ENABLE_PDF_IMPORT)
+TEST_CASE("cli does not expose import-pdf when pdf import is disabled") {
+    const auto output = fs::current_path() / "cli_import_pdf_disabled_output.json";
+    remove_if_exists(output);
+    CHECK_EQ(run_cli({"import-pdf", "input.pdf", "--output", "imported.docx", "--json"},
+                     output), 2);
+    const auto error_text = read_text_file(output);
+    CHECK_NE(error_text.find("unknown command: import-pdf"), std::string::npos);
+    CHECK_EQ(error_text.find("FEATHERDOC_BUILD_PDF_IMPORT"), std::string::npos);
+    remove_if_exists(output);
+}
+#endif
+
 } // namespace

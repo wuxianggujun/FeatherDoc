@@ -1,4 +1,16 @@
             add_test(
+                NAME template_schema_cli_common
+                COMMAND
+                ${FEATHERDOC_POWERSHELL_TEST_COMMAND}
+                -ExecutionPolicy Bypass
+                -File ${CMAKE_CURRENT_SOURCE_DIR}/template_schema_cli_common_test.ps1
+                -RepoRoot ${PROJECT_SOURCE_DIR}
+            )
+            set_tests_properties(template_schema_cli_common PROPERTIES
+                TIMEOUT 60
+                LABELS "scripts;smoke;project_template")
+
+            add_test(
                 NAME
                 check_numbering_catalog_baseline
                 COMMAND

@@ -17,6 +17,7 @@
 #include "basic_document_xml_test_support.hpp"
 #include "basic_docx_archive_test_support.hpp"
 #include "basic_image_fixture_test_support.hpp"
+#include "document_save_failure_test_support.hpp"
 #include "doctest.h"
 
 #include "image_helpers.hpp"
@@ -1714,6 +1715,78 @@ TEST_CASE("append_image reports unsupported image extensions explicitly") {
     CHECK_FALSE(doc.last_error().detail.empty());
 
     fs::remove(image_path);
+}
+
+TEST_CASE("image extraction preserves the document and publishes complete files") {
+    namespace fs = std::filesystem;
+    const auto dir = fs::current_path() / "image_extraction_transaction";
+    const auto source = dir / "source.docx";
+    const auto png = dir / "input.png";
+    const auto target = dir / featherdoc::detail::path_from_utf8("输出图片.png");
+    const auto alias = dir / "source-alias.png";
+    fs::create_directories(dir);
+    fs::remove(alias);
+    fs::remove(target);
+    fs::remove(source);
+    fs::remove(png);
+    write_binary_file(png, tiny_png_data());
+    featherdoc::Document created(source);
+    REQUIRE_FALSE(created.create_empty());
+    REQUIRE(created.append_image(png));
+    CHECK_FALSE(created.extract_drawing_image(0U, source));
+    CHECK_EQ(created.last_error().code, std::errc::invalid_argument);
+    CHECK_FALSE(fs::exists(source));
+    REQUIRE_FALSE(created.save());
+    const auto original = read_binary_file(source);
+    featherdoc::Document reopened(source);
+    REQUIRE_FALSE(reopened.open());
+    CHECK_FALSE(reopened.extract_inline_image(0U, dir / "." / "source.docx"));
+    CHECK_EQ(reopened.last_error().code, std::errc::invalid_argument);
+    CHECK_EQ(read_binary_file(source), original);
+    CHECK_FALSE(reopened.extract_drawing_image(0U, {}));
+    CHECK_FALSE(reopened.extract_drawing_image(0U, dir));
+    CHECK(fs::is_directory(dir));
+    std::error_code link_error;
+    fs::create_hard_link(source, alias, link_error);
+    if (!link_error) {
+        CHECK_FALSE(reopened.extract_drawing_image(0U, alias));
+        CHECK_EQ(read_binary_file(source), original);
+        CHECK(fs::equivalent(alias, source));
+        fs::remove(alias);
+    }
+    fs::create_symlink(source, alias, link_error);
+    if (!link_error) {
+        CHECK_FALSE(reopened.extract_inline_image(0U, alias));
+        CHECK(fs::is_symlink(alias));
+        CHECK_EQ(read_binary_file(source), original);
+        fs::remove(alias);
+    }
+
+    write_binary_file(target, "keep these bytes");
+    const auto previous = read_binary_file(target);
+    featherdoc_test::document_fail_next_sync_stage(
+        featherdoc_test::document_sync_failure_file);
+    CHECK_FALSE(created.extract_drawing_image(0U, target));
+    CHECK_EQ(created.last_error().code,
+             featherdoc::document_errc::output_file_sync_failed);
+    CHECK_EQ(read_binary_file(target), previous);
+    REQUIRE(reopened.extract_inline_image(0U, target));
+    CHECK_FALSE(reopened.last_error());
+    CHECK_EQ(read_binary_file(target), read_binary_file(png));
+
+    write_binary_file(target, "old bytes");
+    featherdoc_test::document_fail_next_sync_stage(
+        featherdoc_test::document_sync_failure_parent_directory);
+    CHECK_FALSE(reopened.extract_drawing_image(0U, target));
+    CHECK_EQ(reopened.last_error().code,
+             featherdoc::document_errc::output_directory_sync_failed_after_replace);
+    CHECK_EQ(read_binary_file(target), read_binary_file(png));
+    CHECK_EQ(read_binary_file(source), original);
+    fs::remove(target);
+    fs::remove(png);
+    fs::remove(source);
+    CHECK(fs::is_empty(dir));
+    fs::remove(dir);
 }
 
 TEST_CASE("drawing image extraction revalidates a replaced source archive") {

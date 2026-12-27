@@ -22,12 +22,12 @@ if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
 }
 
 $resolvedRepoRoot = (Resolve-Path $RepoRoot).Path
-$textHeaderPath = Join-Path $resolvedRepoRoot "src\pdf\pdf_document_adapter_text.hpp"
-$textImplPath = Join-Path $resolvedRepoRoot "src\pdf\pdf_document_adapter_text.cpp"
-$paragraphsHeaderPath = Join-Path $resolvedRepoRoot "src\pdf\pdf_document_adapter_paragraphs.hpp"
-$paragraphsImplPath = Join-Path $resolvedRepoRoot "src\pdf\pdf_document_adapter_paragraphs.cpp"
-$tableLayoutPath = Join-Path $resolvedRepoRoot "src\pdf\pdf_document_adapter_table_layout.cpp"
-$renderPath = Join-Path $resolvedRepoRoot "src\pdf\pdf_document_adapter_render.cpp"
+$textHeaderPath = Join-Path $resolvedRepoRoot "pdf\src\pdf_document_adapter_text.hpp"
+$textImplPath = Join-Path $resolvedRepoRoot "pdf\src\pdf_document_adapter_text.cpp"
+$paragraphsHeaderPath = Join-Path $resolvedRepoRoot "pdf\src\pdf_document_adapter_paragraphs.hpp"
+$paragraphsImplPath = Join-Path $resolvedRepoRoot "pdf\src\pdf_document_adapter_paragraphs.cpp"
+$tableLayoutPath = Join-Path $resolvedRepoRoot "pdf\src\pdf_document_adapter_table_layout.cpp"
+$renderPath = Join-Path $resolvedRepoRoot "pdf\src\pdf_document_adapter_render.cpp"
 $cmakePath = Join-Path $resolvedRepoRoot "test\CMakeLists.txt"
 $cmakeModuleDir = Join-Path $resolvedRepoRoot "test\cmake"
 $cmakeTextParts = @(Get-Content -Raw -Encoding UTF8 -LiteralPath $cmakePath)

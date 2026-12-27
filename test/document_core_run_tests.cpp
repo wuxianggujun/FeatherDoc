@@ -1,5 +1,70 @@
 #include "document_core_unit_test_support.hpp"
 
+TEST_CASE("editing a neighbouring run keeps standalone Word spaces across saves") {
+    const auto path = std::filesystem::current_path() / "run_space_roundtrip.docx";
+    write_test_docx(path, R"(<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p>
+      <w:r><w:t>First</w:t></w:r>
+      <w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">  </w:t></w:r>
+      <w:r><w:t>last</w:t></w:r>
+    </w:p>
+    <w:tbl><w:tr><w:tc><w:p>
+      <w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr>
+      <w:r><w:t>A</w:t><w:tab/><w:t xml:space="preserve"> </w:t><w:t>B</w:t></w:r>
+    </w:p></w:tc></w:tr></w:tbl>
+  </w:body>
+</w:document>)");
+
+    featherdoc::Document doc(path);
+    REQUIRE_FALSE(doc.open());
+    CHECK_EQ(collect_document_text(doc), "First  last\n");
+    CHECK_EQ(doc.tables().rows().cells().get_text(), "A\t B");
+    REQUIRE(doc.paragraphs().runs().set_text("Updated"));
+    REQUIRE_FALSE(doc.save());
+
+    featherdoc::Document reopened(path);
+    REQUIRE_FALSE(reopened.open());
+    CHECK_EQ(collect_document_text(reopened), "Updated  last\n");
+    auto spaces = reopened.paragraphs().runs();
+    spaces.next();
+    CHECK_EQ(spaces.get_text(), "  ");
+    CHECK(spaces.bold().value_or(false));
+    CHECK_EQ(reopened.tables().rows().cells().get_text(), "A\t B");
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("plain text writes native Word tabs and preserves blank line segments") {
+    const auto path = std::filesystem::current_path() / "run_tabs_roundtrip.docx";
+    featherdoc::Document doc(path);
+    REQUIRE_FALSE(doc.create_empty());
+    auto run = doc.paragraphs().add_run("seed", featherdoc::formatting_flag::bold);
+    REQUIRE(run.set_text("\tName\t\t  \r\n \rValue\t"));
+    const std::string expected = "\tName\t\t  \n \nValue\t";
+    CHECK_EQ(run.get_text(), expected);
+    REQUIRE_FALSE(doc.save());
+
+    const auto xml = read_test_docx_entry(path, test_document_xml_entry);
+    pugi::xml_document saved;
+    REQUIRE(saved.load_string(xml.c_str(), pugi::parse_default | pugi::parse_ws_pcdata_single));
+    const auto node = saved.child("w:document").child("w:body").child("w:p").child("w:r");
+    CHECK_EQ(count_named_children(node, "w:tab"), 4U);
+    CHECK_EQ(count_named_children(node, "w:br"), 2U);
+    for (auto text : node.children("w:t")) {
+        const std::string_view value = text.child_value();
+        CHECK_EQ(value.find('\t'), std::string_view::npos);
+        if (value == " " || value == "  ") {
+            CHECK_EQ(std::string_view{text.attribute("xml:space").value()}, "preserve");
+        }
+    }
+
+    featherdoc::Document reopened(path);
+    REQUIRE_FALSE(reopened.open());
+    CHECK_EQ(reopened.paragraphs().runs().get_text(), expected);
+    CHECK(reopened.paragraphs().runs().bold().value_or(false));
+    std::filesystem::remove(path);
+}
+
 TEST_CASE("paragraph set_text replaces all runs in place") {
     namespace fs = std::filesystem;
 

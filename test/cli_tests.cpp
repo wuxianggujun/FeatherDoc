@@ -264,3 +264,16 @@ TEST_CASE("cli inspect-bookmarks supports single-bookmark text output and errors
     remove_if_exists(bookmark_output);
     remove_if_exists(missing_output);
 }
+
+TEST_CASE("cli help succeeds and invalid invocations keep the usage error") {
+    const auto output = fs::current_path() / "cli_help.txt";
+    for (const auto *option : {"--help", "-h"}) {
+        REQUIRE_EQ(run_cli({option}, output), 0);
+        const auto text = read_text_file(output);
+        CHECK_NE(text.find("featherdoc_cli inspect-package"), std::string::npos);
+        CHECK_EQ(text.find("unknown command"), std::string::npos);
+    }
+    CHECK_EQ(run_cli({}, output), 2);
+    CHECK_EQ(run_cli({"--help", "extra"}, output), 2);
+    remove_if_exists(output);
+}

@@ -155,6 +155,17 @@ Content Types 声明或媒体部件前被拒绝；detail 仅包含路径、``act
      - ``image_index``：来自 ``inline_images()`` 的索引。
      - 行内 drawing 和关联包部件删除成功时返回 ``true``。
 
+图片提取与覆盖
+--------------
+
+``extract_inline_image()`` 和 ``extract_drawing_image()`` 共用同一套文件写入逻辑，
+正文、页眉和页脚都适用。目标不能是文档本身、它的硬链接、符号链接或目录。
+如需写入符号链接指向的普通文件，请显式传入该文件的路径。
+
+图片会先写到目标目录下的临时文件，写入、同步和关闭成功后才替换目标。
+替换前失败会保留旧图片。如果返回 ``false`` 且 ``last_error().code`` 为
+``output_directory_sync_failed_after_replace``，新图片已可见，但尚未确认目录变更已持久化。
+
 图片信息类型
 ------------
 

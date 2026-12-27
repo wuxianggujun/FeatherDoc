@@ -1,0 +1,61 @@
+@PACKAGE_INIT@
+
+if(NOT TARGET FeatherDoc::Core)
+    include(CMakeFindDependencyMacro)
+    find_dependency(FeatherDoc @FeatherDoc_VERSION@ EXACT CONFIG COMPONENTS Core)
+elseif(NOT FeatherDoc_VERSION VERSION_EQUAL "@FeatherDoc_VERSION@")
+    set(FeatherDocPdf_FOUND FALSE)
+    set(FeatherDocPdf_NOT_FOUND_MESSAGE "FeatherDocPdf requires FeatherDoc @FeatherDoc_VERSION@.")
+    return()
+endif()
+
+set(FeatherDocPdf_Pdf_FOUND FALSE)
+set(FeatherDocPdf_PdfImport_FOUND FALSE)
+# Resolve only the requested direction. Missing optional dependencies must not
+# fail a REQUIRED Core request that used OPTIONAL_COMPONENTS Pdf or PdfImport.
+if(TARGET FeatherDoc::Pdf)
+    set(FeatherDocPdf_Pdf_FOUND TRUE)
+elseif("Pdf" IN_LIST FeatherDocPdf_FIND_COMPONENTS AND @FEATHERDOC_INSTALLS_PDF@)
+    if(@FEATHERDOC_PDF_LINK_STATIC@)
+        if(NOT TARGET Freetype::Freetype)
+            find_package(Freetype QUIET)
+        endif()
+        if(NOT TARGET ZLIB::ZLIB)
+            find_package(ZLIB QUIET)
+        endif()
+        if(NOT TARGET PNG::PNG)
+            find_package(PNG QUIET)
+        endif()
+        if(@FEATHERDOC_PDF_WITH_HARFBUZZ@ AND
+           (NOT TARGET harfbuzz::harfbuzz OR NOT TARGET harfbuzz::harfbuzz-subset))
+            find_package(harfbuzz CONFIG QUIET)
+        endif()
+    endif()
+    if(NOT @FEATHERDOC_PDF_LINK_STATIC@ OR
+       (TARGET Freetype::Freetype AND TARGET ZLIB::ZLIB AND TARGET PNG::PNG AND
+        (NOT @FEATHERDOC_PDF_WITH_HARFBUZZ@ OR
+         (TARGET harfbuzz::harfbuzz AND TARGET harfbuzz::harfbuzz-subset))))
+        include("${CMAKE_CURRENT_LIST_DIR}/FeatherDocPdfTargets.cmake")
+        set(FeatherDocPdf_Pdf_FOUND TRUE)
+    endif()
+endif()
+if(TARGET FeatherDoc::PdfImport)
+    set(FeatherDocPdf_PdfImport_FOUND TRUE)
+elseif("PdfImport" IN_LIST FeatherDocPdf_FIND_COMPONENTS AND @FEATHERDOC_INSTALLS_PDF_IMPORT@)
+    # Some providers create a non-namespaced target on every find_package call.
+    if(@FEATHERDOC_PDF_LINK_STATIC@ AND NOT TARGET "@FEATHERDOC_PDFIUM_TARGET@")
+        find_package(PDFium QUIET)
+    endif()
+    if(NOT @FEATHERDOC_PDF_LINK_STATIC@ OR TARGET "@FEATHERDOC_PDFIUM_TARGET@")
+        include("${CMAKE_CURRENT_LIST_DIR}/FeatherDocPdfImportTargets.cmake")
+        set(FeatherDocPdf_PdfImport_FOUND TRUE)
+    endif()
+endif()
+
+foreach(_component IN LISTS FeatherDocPdf_FIND_COMPONENTS)
+    if(FeatherDocPdf_FIND_REQUIRED_${_component} AND NOT FeatherDocPdf_${_component}_FOUND)
+        set(FeatherDocPdf_NOT_FOUND_MESSAGE "${_component} or its dependencies are unavailable. Check the FeatherDocPdf component installation and CMAKE_PREFIX_PATH.")
+    endif()
+endforeach()
+unset(_component)
+check_required_components(FeatherDocPdf)

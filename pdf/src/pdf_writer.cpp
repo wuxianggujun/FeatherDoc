@@ -11,7 +11,6 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <iterator>
 #include <limits>
 #include <map>
@@ -103,13 +102,26 @@ PdfWriteResult write_pdfio_document(const std::filesystem::path &output_path,
         return result;
     }
 
+    if (output_path.filename().empty() ||
+        featherdoc::detail::path_has_embedded_nul(output_path)) {
+        result.error_message = "Invalid PDF output path";
+        return result;
+    }
     ImageSourceCleanup image_cleanup;
     for (const auto &page : layout.pages) {
         for (const auto &image : page.images) {
-            if (image.cleanup_source_after_write) {
+            std::error_code error;
+            if (featherdoc::detail::path_has_embedded_nul(image.source_path) ||
+                image.source_path.lexically_normal() == output_path.lexically_normal() ||
+                std::filesystem::equivalent(image.source_path, output_path, error)) {
+                result.error_message = "Invalid PDF image path or output aliases an image";
+            } else if (image.cleanup_source_after_write) {
                 image_cleanup.paths.push_back(image.source_path);
             }
         }
+    }
+    if (!result.error_message.empty()) {
+        return result;
     }
 
     const PdfPageSize first_page_size = layout.pages.front().size;
@@ -117,23 +129,15 @@ PdfWriteResult write_pdfio_document(const std::filesystem::path &output_path,
                            first_page_size.height_points};
 
     const auto utf8_output_path = detail::path_for_diagnostic(output_path);
-    std::optional<PdfOutputStream> output_stream;
-    std::unique_ptr<pdfio_file_t, PdfioFileCloser> pdf;
-    if (has_only_ascii_bytes(utf8_output_path)) {
-        pdf.reset(pdfioFileCreate(utf8_output_path.c_str(), "1.7", &media_box,
-                                  &media_box, pdfio_error_callback,
-                                  &error_state));
-    } else {
-        output_stream.emplace(output_path);
-        if (!output_stream->stream) {
-            result.error_message =
-                "Unable to create PDF file: " + utf8_output_path;
-            return result;
-        }
-        pdf.reset(pdfioFileCreateOutput(
-            pdfio_output_callback, &*output_stream, "1.7", &media_box,
-            &media_box, pdfio_error_callback, &error_state));
+    PdfOutputStream output_stream;
+    if (!output_stream.pending.reserve(output_path.parent_path(), ".tmp", output_path)) {
+        result.error_message = "Unable to create PDF file: " + utf8_output_path;
+        return result;
     }
+    FontSubsetStorage font_subset_storage;
+    std::unique_ptr<pdfio_file_t, PdfioFileCloser> pdf{pdfioFileCreateOutput(
+        pdfio_output_callback, &output_stream, "1.7", &media_box, &media_box,
+        pdfio_error_callback, &error_state)};
     if (!pdf) {
         result.error_message =
             build_error("Unable to create PDF file", error_state);
@@ -149,7 +153,6 @@ PdfWriteResult write_pdfio_document(const std::filesystem::path &output_path,
     pdfioFileSetCreator(pdf.get(), creator.c_str());
     pdfioFileSetTitle(pdf.get(), title.c_str());
 
-    FontSubsetStorage font_subset_storage;
     for (const auto &page : layout.pages) {
         std::string page_error;
         if (!write_probe_page(pdf.get(), page, options, font_subset_storage,
@@ -165,25 +168,11 @@ PdfWriteResult write_pdfio_document(const std::filesystem::path &output_path,
         return result;
     }
 
-    if (output_stream.has_value()) {
-        output_stream->stream.flush();
-        if (!output_stream->stream || output_stream->write_failed) {
-            result.error_message =
-                "Unable to finalize PDF file: " + utf8_output_path;
-            return result;
-        }
-        output_stream->stream.close();
-        if (output_stream->stream.fail()) {
-            result.error_message =
-                "Unable to close PDF output: " + utf8_output_path;
-            return result;
-        }
+    if (!output_stream.commit(output_path, result.bytes_written)) {
+        result.error_message = "Unable to finalize PDF file: " + utf8_output_path;
+        return result;
     }
-
     result.success = true;
-    if (std::filesystem::exists(output_path)) {
-        result.bytes_written = std::filesystem::file_size(output_path);
-    }
     return result;
 }
 

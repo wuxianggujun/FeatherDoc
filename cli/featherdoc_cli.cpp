@@ -12,5 +12,11 @@ int featherdoc_cli_main(int argc, char **argv) {
         return 2;
     }
 
+    if (arguments.size() == 1U &&
+        (arguments.front() == "--help" || arguments.front() == "-h")) {
+        featherdoc_cli::print_usage(std::cout);
+        return 0;
+    }
+
     return featherdoc_cli::run_featherdoc_cli_command(arguments);
 }

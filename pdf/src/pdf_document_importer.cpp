@@ -51,9 +51,16 @@ populate_document_from_parsed_pdf(featherdoc::Document &document,
     for (std::size_t page_index = 0U;
          page_index < result.parsed_document.pages.size(); ++page_index) {
         const auto &page = result.parsed_document.pages[page_index];
-        const auto blocks =
-            build_import_blocks(page,
-                                options.import_table_candidates_as_tables);
+        const auto pending = build_import_blocks(
+            page, options.import_table_candidates_as_tables);
+        if (!pending) {
+            result.failure_kind =
+                PdfDocumentImportFailureKind::document_population_failed;
+            result.error_message = "Invalid or duplicate PDF content block on page " +
+                                   std::to_string(page_index + 1U);
+            return result;
+        }
+        const auto &blocks = *pending;
         for (std::size_t block_index = 0U; block_index < blocks.size();
              ++block_index) {
             const auto &block = blocks[block_index];
@@ -97,6 +104,7 @@ populate_document_from_parsed_pdf(featherdoc::Document &document,
                     "Unable to append parsed PDF table candidate to Document";
                 return result;
             }
+            cursor.last_table_page = page_index;
             if (append_result == TableAppendResult::created) {
                 ++result.tables_imported;
             }
@@ -138,7 +146,7 @@ PdfDocumentImportResult PdfDocumentImporter::import_text(
     }
 
     PdfiumParser parser;
-    const auto parse_result = parser.parse(input_path, options.parse_options);
+    auto parse_result = parser.parse(input_path, options.parse_options);
     if (!parse_result.success) {
         PdfDocumentImportResult result;
         result.failure_kind = PdfDocumentImportFailureKind::parse_failed;
@@ -153,8 +161,18 @@ PdfDocumentImportResult PdfDocumentImporter::import_text(
 PdfDocumentImportResult PdfDocumentImporter::import_parsed_document(
     PdfParsedDocument parsed_document, featherdoc::Document &document,
     const PdfDocumentImportOptions &options) {
-    return populate_document_from_parsed_pdf(document, std::move(parsed_document),
-                                             options);
+    // A new destination may expose partial progress for diagnostics.
+    if (!document.is_open()) {
+        return populate_document_from_parsed_pdf(
+            document, std::move(parsed_document), options);
+    }
+    featherdoc::Document staged{document.path()};
+    auto result = populate_document_from_parsed_pdf(
+        staged, std::move(parsed_document), options);
+    if (result) {
+        document = std::move(staged);
+    }
+    return result;
 }
 
 PdfDocumentImportResult

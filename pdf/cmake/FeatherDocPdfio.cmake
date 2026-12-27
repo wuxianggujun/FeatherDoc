@@ -1,16 +1,11 @@
 include_guard(GLOBAL)
 
-include(FetchContent)
-
 set(FEATHERDOC_PDFIO_VERSION "v1.6.3" CACHE STRING
     "PDFio git tag or commit used by the experimental PDF writer module")
 set(FEATHERDOC_PDFIO_SOURCE_DIR "" CACHE PATH
-    "Existing PDFio source checkout. Leave empty to let CMake fetch PDFio.")
+    "Local PDFio checkout. Downloads require FEATHERDOC_FETCH_PDFIO=ON.")
 option(FEATHERDOC_FETCH_PDFIO
-    "Download PDFio when FEATHERDOC_PDFIO_SOURCE_DIR is not provided" ON)
-
-get_filename_component(FEATHERDOC_PDFIO_HELPER_DIR "${CMAKE_CURRENT_LIST_DIR}" ABSOLUTE)
-get_filename_component(FEATHERDOC_PDFIO_REPO_ROOT "${FEATHERDOC_PDFIO_HELPER_DIR}/.." ABSOLUTE)
+    "Download PDFio when FEATHERDOC_PDFIO_SOURCE_DIR is not provided" OFF)
 
 function(featherdoc_add_pdfio_object_library target_name)
     set(pdfio_source_dir "${FEATHERDOC_PDFIO_SOURCE_DIR}")
@@ -22,6 +17,7 @@ function(featherdoc_add_pdfio_object_library target_name)
                 "FEATHERDOC_PDFIO_SOURCE_DIR or enable FEATHERDOC_FETCH_PDFIO.")
         endif()
 
+        include(FetchContent)
         FetchContent_Declare(
             featherdoc_pdfio
             GIT_REPOSITORY https://github.com/michaelrsweet/pdfio.git

@@ -1,5 +1,6 @@
 #include "document_archive_limit_helpers.hpp"
 #include "document_extension_state.hpp"
+#include "document_image_helpers.hpp"
 #include "document_section_xml_helpers.hpp"
 #include "featherdoc.hpp"
 #include "package_path_helpers.hpp"
@@ -1677,8 +1678,9 @@ auto load_related_xml_part(
             std::string{entry_name});
     }
 
-    const auto parse_result =
-        xml_document.load_buffer(xml_text.data(), xml_text.size());
+    const auto parse_result = xml_document.load_buffer(
+        xml_text.data(), xml_text.size(),
+        featherdoc::detail::wordprocessingml_text_parse_options);
     if (!parse_result) {
         return featherdoc::detail::set_xml_parse_failure(
             last_error_info, parse_result,
@@ -1781,6 +1783,99 @@ auto load_optional_relationships_part(
 } // namespace
 
 namespace featherdoc {
+
+bool detail::write_extracted_image(const std::filesystem::path &output_path,
+                                   const std::filesystem::path &document_path,
+                                   std::string_view data,
+                                   document_error_info &error) {
+    namespace fs = std::filesystem;
+    const auto fail = [&](std::error_code code, std::string message) {
+        set_last_error(error, code, std::move(message), path_to_utf8(output_path));
+        return false;
+    };
+    if (data.empty()) {
+        return fail(make_error_code(document_errc::image_file_read_failed),
+                    "cannot extract an empty drawing image");
+    }
+    std::error_code ec;
+    const auto file = fs::absolute(output_path, ec);
+    if (ec) {
+        return fail(ec, "failed to resolve the drawing image output path");
+    }
+    if (!file.has_filename() || file.filename() == "." ||
+        file.filename() == "..") {
+        return fail(std::make_error_code(std::errc::invalid_argument),
+                    "drawing image output must name a file");
+    }
+    const auto parent = file.parent_path();
+    fs::create_directories(parent, ec);
+    if (ec) {
+        return fail(ec, "failed to create output directory for image extraction");
+    }
+    const auto status = fs::symlink_status(file, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory) {
+        return fail(ec, "failed to inspect the drawing image output path");
+    }
+    if (fs::exists(status) && !fs::is_regular_file(status)) {
+        return fail(std::make_error_code(std::errc::invalid_argument),
+                    "drawing image output must be a regular file");
+    }
+    // An unsaved document may have only a name. Existing documents can also
+    // have hard links. Check identity once all parent components exist.
+    if (!document_path.empty()) {
+        if (output_path_replaces_source_archive(file, document_path) ||
+            (fs::exists(status) && fs::equivalent(file, document_path, ec))) {
+            return fail(std::make_error_code(std::errc::invalid_argument),
+                        "drawing image output would overwrite the document");
+        }
+        if (ec && ec != std::errc::no_such_file_or_directory) {
+            return fail(ec, "failed to compare document and image paths");
+        }
+    }
+
+    temporary_output_transaction transaction;
+    auto &temp_file = transaction.path_slot();
+    auto &stream = transaction.stream_slot();
+    std::uint32_t permissions{};
+    if (const auto reserve_error = reserve_unique_temp_file(
+            file, temp_file, stream, permissions)) {
+        return fail(reserve_error, "failed to reserve a temporary image file");
+    }
+    transaction.arm_reserved_file_cleanup();
+    if (std::fwrite(data.data(), 1U, data.size(), stream) != data.size() ||
+        std::ferror(stream)) {
+        return fail(std::make_error_code(std::errc::io_error),
+                    "failed while writing extracted drawing image data");
+    }
+    if (const auto sync_error = sync_temporary_output(stream, file, permissions)) {
+        return fail(make_error_code(document_errc::output_file_sync_failed),
+                    "failed to synchronize temporary image file: " +
+                        sync_error.message());
+    }
+    if (transaction.close_stream() != 0) {
+        return fail(std::make_error_code(std::errc::io_error),
+                    "failed to close temporary image file");
+    }
+    // Prepare the diagnostic before publishing. No allocation is needed if
+    // the directory sync fails after the new file becomes visible.
+    auto display_path = path_to_utf8(output_path);
+    std::string published_message =
+        "extracted image is visible but parent directory sync failed";
+    if (const auto replace_error = replace_file_atomically(temp_file, file)) {
+        return fail(make_error_code(document_errc::output_replace_failed),
+                    "failed to replace extracted image: " +
+                        replace_error.message());
+    }
+    transaction.commit();
+    if (sync_output_parent_directory(parent)) {
+        set_last_error(error,
+                       document_errc::output_directory_sync_failed_after_replace,
+                       std::move(published_message), std::move(display_path));
+        return false;
+    }
+    error.clear();
+    return true;
+}
 
 using detail::clear_section_header_footer_references;
 using detail::collect_section_snapshots;

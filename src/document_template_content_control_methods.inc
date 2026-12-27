@@ -260,7 +260,8 @@ std::size_t Document::replace_content_control_with_paragraphs_by_tag(
     }
 
     return replace_content_control_with_paragraphs_by_tag_or_alias_in_part(
-        this->last_error_info, this->document, document_xml_entry, tag,
+        this->last_error_info, *this->xml_handle_lifetime, this->document,
+        document_xml_entry, tag,
         paragraphs, true);
 }
 
@@ -275,7 +276,8 @@ std::size_t Document::replace_content_control_with_paragraphs_by_alias(
     }
 
     return replace_content_control_with_paragraphs_by_tag_or_alias_in_part(
-        this->last_error_info, this->document, document_xml_entry, alias,
+        this->last_error_info, *this->xml_handle_lifetime, this->document,
+        document_xml_entry, alias,
         paragraphs, false);
 }
 
@@ -290,7 +292,8 @@ std::size_t Document::replace_content_control_with_table_rows_by_tag(
     }
 
     return replace_content_control_with_table_rows_by_tag_or_alias_in_part(
-        this->last_error_info, this->document, document_xml_entry, tag, rows,
+        this->last_error_info, *this->xml_handle_lifetime, this->document,
+        document_xml_entry, tag, rows,
         true);
 }
 
@@ -305,7 +308,8 @@ std::size_t Document::replace_content_control_with_table_rows_by_alias(
     }
 
     return replace_content_control_with_table_rows_by_tag_or_alias_in_part(
-        this->last_error_info, this->document, document_xml_entry, alias, rows,
+        this->last_error_info, *this->xml_handle_lifetime, this->document,
+        document_xml_entry, alias, rows,
         false);
 }
 
@@ -320,7 +324,8 @@ std::size_t Document::replace_content_control_with_table_by_tag(
     }
 
     return replace_content_control_with_table_by_tag_or_alias_in_part(
-        this->last_error_info, this->document, document_xml_entry, tag, rows,
+        this->last_error_info, *this->xml_handle_lifetime, this->document,
+        document_xml_entry, tag, rows,
         true);
 }
 
@@ -335,7 +340,8 @@ std::size_t Document::replace_content_control_with_table_by_alias(
     }
 
     return replace_content_control_with_table_by_tag_or_alias_in_part(
-        this->last_error_info, this->document, document_xml_entry, alias, rows,
+        this->last_error_info, *this->xml_handle_lifetime, this->document,
+        document_xml_entry, alias, rows,
         false);
 }
 

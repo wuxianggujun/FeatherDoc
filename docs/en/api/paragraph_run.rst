@@ -11,8 +11,8 @@ Common Tasks
 Use this page when editing text runs or paragraph layout:
 
 * Replace a whole paragraph: call ``Paragraph::set_text(...)``.
-* Add styled text inside a paragraph: call ``add_run(...)`` and then set run
-  font, color, language, or direction metadata.
+* Add styled text with ``add_run(...)``, then set the font, language, or
+  direction. Use ``text_color()`` to read the current color.
 * Insert adjacent content: use ``insert_paragraph_before(...)``,
   ``insert_paragraph_after(...)``, ``insert_run_before(...)``, or
   ``insert_run_after(...)``.
@@ -31,8 +31,8 @@ Success And Failure Semantics
      - Success
      - Failure or no-op
    * - ``bool``
-     - ``true`` means the current paragraph or run XML node changed.
-     - ``false`` means the current node was missing, unsupported, or unchanged.
+     - ``true`` means the operation succeeded, even if the text was identical.
+     - ``false`` can indicate an invalid handle, unsupported input, or failed edit.
    * - ``std::optional<T>``
      - Contains the requested formatting, layout, language, or direction value.
      - Empty means the property is not explicitly set or cannot be resolved.
@@ -52,6 +52,26 @@ Short Example
    auto value = paragraph.add_run(" approved", featherdoc::formatting_flag::bold);
    value.set_font_family("Aptos");
    paragraph.set_alignment(featherdoc::paragraph_alignment::center);
+
+Spaces, tabs and line breaks
+----------------------------
+
+The following round-trip behavior applies to the unreleased development version.
+For example, ``run.set_text("A\t  \r\nB")`` produces ``"A\t  \nB"`` when read
+back with ``run.get_text()``, including after saving and reopening.
+
+* Leading and trailing spaces use ``xml:space="preserve"``. A text node
+  containing only spaces also survives edits to neighboring runs.
+* A tab becomes ``w:r/w:tab``. Paragraph tab stops affect layout only.
+* Each CR, LF or CRLF becomes one ``w:br`` within the same paragraph and
+  reads back as ``\n``. Use ``insert_paragraph_after(...)`` for a new paragraph.
+
+Choose the scope of the edit carefully. ``Run::set_text(...)`` keeps run
+properties (``w:rPr``) and replaces every other child, including any drawing or
+field marker in that run. Target a plain text run to retain its formatting.
+``Paragraph::set_text(...)`` keeps paragraph properties (``w:pPr``) and replaces
+all other content, including the original runs and their formatting. Reacquire
+the runs from the paragraph after a successful replacement.
 
 Typed Signature Guide
 ---------------------

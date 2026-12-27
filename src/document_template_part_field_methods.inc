@@ -18,7 +18,8 @@ bool TemplatePart::append_page_number_field(featherdoc::field_state_options stat
         return false;
     }
 
-    const auto paragraph = select_field_paragraph(container);
+    field_append_guard pending(container);
+    const auto paragraph = pending.node();
     if (paragraph == pugi::xml_node{} ||
         !append_simple_field_run(paragraph, page_number_field_instruction, "1", state)) {
         set_last_error(*this->last_error_info,
@@ -28,6 +29,7 @@ bool TemplatePart::append_page_number_field(featherdoc::field_state_options stat
         return false;
     }
 
+    pending.commit();
     this->last_error_info->clear();
     return true;
 }
@@ -52,7 +54,8 @@ bool TemplatePart::append_total_pages_field(featherdoc::field_state_options stat
         return false;
     }
 
-    const auto paragraph = select_field_paragraph(container);
+    field_append_guard pending(container);
+    const auto paragraph = pending.node();
     if (paragraph == pugi::xml_node{} ||
         !append_simple_field_run(paragraph, total_pages_field_instruction, "1", state)) {
         set_last_error(*this->last_error_info,
@@ -62,6 +65,7 @@ bool TemplatePart::append_total_pages_field(featherdoc::field_state_options stat
         return false;
     }
 
+    pending.commit();
     this->last_error_info->clear();
     return true;
 }
@@ -362,7 +366,8 @@ bool TemplatePart::append_caption(std::string_view label,
         return false;
     }
 
-    const auto paragraph = featherdoc::detail::append_paragraph_node(container);
+    field_append_guard pending(container, false);
+    const auto paragraph = pending.node();
     if (paragraph == pugi::xml_node{}) {
         set_last_error(*this->last_error_info,
                        std::make_error_code(std::errc::io_error),
@@ -395,6 +400,7 @@ bool TemplatePart::append_caption(std::string_view label,
         }
     }
 
+    pending.commit();
     this->last_error_info->clear();
     return true;
 }

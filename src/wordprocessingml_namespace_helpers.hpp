@@ -18,6 +18,11 @@ namespace featherdoc::detail {
 inline constexpr auto wordprocessingml_namespace_uri = std::string_view{
     "http://schemas.openxmlformats.org/wordprocessingml/2006/main"};
 
+// A w:t or w:delText can contain only spaces. Keep that leaf text without
+// turning indentation between sibling elements into editable document nodes.
+inline constexpr unsigned int wordprocessingml_text_parse_options =
+    pugi::parse_default | pugi::parse_ws_pcdata_single;
+
 enum class wordprocessingml_part_kind : std::uint8_t {
     main_document = 0U,
     header,

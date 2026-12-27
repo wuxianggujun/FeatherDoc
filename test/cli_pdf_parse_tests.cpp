@@ -134,3 +134,37 @@ TEST_CASE("cli pdf parse validates import errors") {
     CHECK(invalid_confidence_error ==
           "invalid value after --min-table-continuation-confidence");
 }
+
+TEST_CASE("PDF switches cannot consume the next option as a filename") {
+    std::string error;
+    for (const auto path : {"", "--json", "--output"}) {
+        featherdoc_cli::export_pdf_options writer;
+        featherdoc_cli::import_pdf_options reader;
+        CHECK_FALSE(parse_export({"export-pdf", "in.docx", "--output", path}, writer, error));
+        CHECK_EQ(error, "missing path after --output");
+        CHECK_FALSE(parse_import({"import-pdf", "in.pdf", "--output", path}, reader, error));
+        CHECK_EQ(error, "missing path after --output");
+    }
+    featherdoc_cli::export_pdf_options writer;
+    CHECK_FALSE(parse_export({"export-pdf", "in.docx", "--output", "out.pdf",
+                              "--summary-json", "--json"}, writer, error));
+    CHECK_EQ(error, "missing path after --summary-json");
+}
+
+TEST_CASE("PDF CLI rejects conflicting source, destination, and summary names") {
+    namespace fs = std::filesystem;
+    using featherdoc_cli::validate_pdf_output_paths;
+    std::string error;
+    const auto root = fs::current_path();
+    const auto input = root / "pdf-input.docx";
+    const auto out = root / "pdf-output.pdf";
+    CHECK_FALSE(validate_pdf_output_paths(input, "./pdf-input.docx", {}, error));
+    CHECK_FALSE(validate_pdf_output_paths(out, root / "." / out.filename(), {}, error));
+    CHECK_FALSE(validate_pdf_output_paths(input, out, "pdf-input.docx", error));
+    CHECK_FALSE(validate_pdf_output_paths(input, out, "./pdf-output.pdf", error));
+#ifdef _WIN32
+    CHECK_FALSE(validate_pdf_output_paths(input, out, "PDF-OUTPUT.PDF", error));
+#endif
+    CHECK(validate_pdf_output_paths(input, out, "summary.json", error));
+    CHECK(validate_pdf_output_paths(out, input, std::nullopt, error));
+}

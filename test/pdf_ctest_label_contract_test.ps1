@@ -13,7 +13,7 @@ $resolvedCTestTestfile = (Resolve-Path $CTestTestfile).Path
 $content = Get-Content -Raw -LiteralPath $resolvedCTestTestfile
 $propertyMatches = [regex]::Matches(
     $content,
-    'set_tests_properties\(\[=\[(?<name>[^\]]+)\]=\]\s+PROPERTIES\s+(?<properties>.*?)\s+_BACKTRACE_TRIPLES',
+    'set_tests_properties\(\s*(?:\[=\[(?<name>[^\]]+)\]=\]|"(?<name>[^"]+)")\s+PROPERTIES\s+(?<properties>.*?)\s+_BACKTRACE_TRIPLES',
     [System.Text.RegularExpressions.RegexOptions]::Singleline)
 
 if ($propertyMatches.Count -eq 0) {

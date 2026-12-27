@@ -4,6 +4,9 @@
          child = child.next_sibling()) {
         if (std::string_view{child.name()} == "w:p") {
             paragraph = child;
+        } else if (child.type() == pugi::node_element &&
+                   std::string_view{child.name()} != "w:sectPr") {
+            paragraph = {};
         }
     }
 
@@ -26,18 +29,38 @@ auto paragraph_is_effectively_empty(pugi::xml_node paragraph) -> bool {
     return true;
 }
 
-auto select_field_paragraph(pugi::xml_node container) -> pugi::xml_node {
-    if (container == pugi::xml_node{}) {
-        return {};
+// A field may reuse an empty paragraph. Keep its properties on failure.
+class field_append_guard {
+public:
+    explicit field_append_guard(pugi::xml_node container, bool reuse = true) {
+        const auto last = last_block_paragraph(container);
+        created = !reuse || !paragraph_is_effectively_empty(last);
+        paragraph = created ? featherdoc::detail::append_paragraph_node(container)
+                            : last;
+        boundary = paragraph.last_child();
     }
-
-    if (auto paragraph = last_block_paragraph(container);
-        paragraph_is_effectively_empty(paragraph)) {
-        return paragraph;
+    field_append_guard(const field_append_guard &) = delete;
+    field_append_guard &operator=(const field_append_guard &) = delete;
+    ~field_append_guard() {
+        if (!paragraph) {
+            return;
+        }
+        if (created) {
+            (void)paragraph.parent().remove_child(paragraph);
+        } else {
+            while (paragraph.last_child() != boundary) {
+                (void)paragraph.remove_child(paragraph.last_child());
+            }
+        }
     }
+    auto node() const -> pugi::xml_node { return paragraph; }
+    void commit() noexcept { paragraph = {}; }
 
-    return featherdoc::detail::append_paragraph_node(container);
-}
+private:
+    pugi::xml_node paragraph;
+    pugi::xml_node boundary;
+    bool created{};
+};
 
 auto append_field_result_run(pugi::xml_node field, std::string_view result_text)
     -> bool {
@@ -45,16 +68,16 @@ auto append_field_result_run(pugi::xml_node field, std::string_view result_text)
         return false;
     }
 
-    auto run = field.append_child("w:r");
+    auto run = featherdoc::detail::checked_append_xml_element(field, "w:r");
     if (run == pugi::xml_node{}) {
         return false;
     }
 
-    auto run_properties = run.append_child("w:rPr");
+    auto run_properties = featherdoc::detail::checked_append_xml_element(run, "w:rPr");
     if (run_properties == pugi::xml_node{}) {
         return false;
     }
-    if (run_properties.append_child("w:noProof") == pugi::xml_node{}) {
+    if (featherdoc::detail::checked_append_xml_element(run_properties, "w:noProof") == pugi::xml_node{}) {
         return false;
     }
 
@@ -62,12 +85,7 @@ auto append_field_result_run(pugi::xml_node field, std::string_view result_text)
         return true;
     }
 
-    auto text = run.append_child("w:t");
-    if (text == pugi::xml_node{}) {
-        return false;
-    }
-
-    return text.text().set(std::string{result_text}.c_str());
+    return featherdoc::detail::append_run_text_content(run, result_text);
 }
 
 bool set_simple_field_on_off_attribute(pugi::xml_node field,
@@ -77,11 +95,8 @@ bool set_simple_field_on_off_attribute(pugi::xml_node field,
         return true;
     }
 
-    auto attribute = field.attribute(attribute_name);
-    if (attribute == pugi::xml_attribute{}) {
-        attribute = field.append_attribute(attribute_name);
-    }
-    return attribute != pugi::xml_attribute{} && attribute.set_value("true");
+    return featherdoc::detail::checked_set_xml_attribute_value(
+        field, attribute_name, "true");
 }
 
 bool apply_simple_field_state(pugi::xml_node field,
@@ -98,19 +113,18 @@ auto append_complex_field_char_run(pugi::xml_node paragraph,
         return false;
     }
 
-    auto run = paragraph.append_child("w:r");
+    auto run = featherdoc::detail::checked_append_xml_element(paragraph, "w:r");
     if (run == pugi::xml_node{}) {
         return false;
     }
 
-    auto field_char = run.append_child("w:fldChar");
+    auto field_char = featherdoc::detail::checked_append_xml_element(run, "w:fldChar");
     if (field_char == pugi::xml_node{}) {
         return false;
     }
 
-    auto type_attribute = field_char.append_attribute("w:fldCharType");
-    if (type_attribute == pugi::xml_attribute{} ||
-        !type_attribute.set_value(field_char_type)) {
+    if (!featherdoc::detail::checked_append_xml_attribute(
+            field_char, "w:fldCharType", field_char_type)) {
         return false;
     }
 
@@ -123,23 +137,22 @@ auto append_complex_field_instruction_run(pugi::xml_node paragraph,
         return paragraph != pugi::xml_node{};
     }
 
-    auto run = paragraph.append_child("w:r");
+    auto run = featherdoc::detail::checked_append_xml_element(paragraph, "w:r");
     if (run == pugi::xml_node{}) {
         return false;
     }
 
-    auto instruction_text = run.append_child("w:instrText");
+    auto instruction_text = featherdoc::detail::checked_append_xml_element(run, "w:instrText");
     if (instruction_text == pugi::xml_node{}) {
         return false;
     }
 
-    auto space_attribute = instruction_text.append_attribute("xml:space");
-    if (space_attribute == pugi::xml_attribute{} ||
-        !space_attribute.set_value("preserve")) {
+    if (!featherdoc::detail::checked_append_xml_attribute(
+            instruction_text, "xml:space", "preserve")) {
         return false;
     }
 
-    return instruction_text.text().set(std::string{instruction}.c_str());
+    return instruction_text.text().set(instruction.data(), instruction.size());
 }
 
 auto append_complex_field_result_run(pugi::xml_node paragraph,
@@ -151,23 +164,18 @@ auto append_complex_field_result_run(pugi::xml_node paragraph,
         return true;
     }
 
-    auto run = paragraph.append_child("w:r");
+    auto run = featherdoc::detail::checked_append_xml_element(paragraph, "w:r");
     if (run == pugi::xml_node{}) {
         return false;
     }
 
-    auto run_properties = run.append_child("w:rPr");
+    auto run_properties = featherdoc::detail::checked_append_xml_element(run, "w:rPr");
     if (run_properties == pugi::xml_node{} ||
-        run_properties.append_child("w:noProof") == pugi::xml_node{}) {
+        featherdoc::detail::checked_append_xml_element(run_properties, "w:noProof") == pugi::xml_node{}) {
         return false;
     }
 
-    auto text = run.append_child("w:t");
-    if (text == pugi::xml_node{}) {
-        return false;
-    }
-
-    return text.text().set(std::string{result_text}.c_str());
+    return featherdoc::detail::append_run_text_content(run, result_text);
 }
 
 auto append_simple_field_run(pugi::xml_node paragraph,
@@ -178,16 +186,13 @@ auto append_simple_field_run(pugi::xml_node paragraph,
         return false;
     }
 
-    auto field = paragraph.append_child("w:fldSimple");
+    auto field = featherdoc::detail::checked_append_xml_element(paragraph, "w:fldSimple");
     if (field == pugi::xml_node{}) {
         return false;
     }
 
-    auto instruction_attribute = field.append_attribute("w:instr");
-    if (instruction_attribute == pugi::xml_attribute{}) {
-        return false;
-    }
-    if (!instruction_attribute.set_value(std::string{instruction}.c_str())) {
+    if (!featherdoc::detail::checked_append_xml_attribute(
+            field, "w:instr", instruction)) {
         return false;
     }
     if (!apply_simple_field_state(field, state)) {
@@ -333,11 +338,11 @@ void collect_replaceable_field_nodes_in_order(pugi::xml_node node,
             fields.push_back(current);
             descend_into_children = false;
         } else if (name == "w:r") {
-            const auto field_char = current.child("w:fldChar");
-            if (field_char != pugi::xml_node{} &&
-                std::string_view{field_char.attribute("w:fldCharType").value()} ==
+            for (const auto marker : current.children("w:fldChar")) {
+                if (std::string_view{marker.attribute("w:fldCharType").value()} ==
                     "begin") {
-                fields.push_back({});
+                    fields.push_back({});
+                }
             }
             descend_into_children = false;
         }
@@ -364,23 +369,21 @@ struct active_complex_field_summary {
     bool in_result{false};
 };
 
-void append_complex_field_run_text(
-    pugi::xml_node run, std::vector<featherdoc::field_summary> &summaries,
-    std::vector<active_complex_field_summary> &stack) {
+void append_complex_field_text(
+    pugi::xml_node child, std::vector<featherdoc::field_summary> &summaries,
+    const std::vector<active_complex_field_summary> &stack) {
     if (stack.empty()) {
         return;
     }
 
-    auto &active = stack.back();
+    const auto &active = stack.back();
     auto &summary = summaries[active.summary_index];
-    for (auto child = run.first_child(); child != pugi::xml_node{};
-         child = child.next_sibling()) {
-        const auto child_name = std::string_view{child.name()};
-        if (child_name == "w:instrText" && !active.in_result) {
+    if (!active.in_result) {
+        if (std::string_view{child.name()} == "w:instrText") {
             summary.instruction += child.text().get();
-        } else if (child_name == "w:t" && active.in_result) {
-            summary.result_text += child.text().get();
         }
+    } else if (const auto text = featherdoc::detail::plain_text_fragment(child)) {
+        summary.result_text += *text;
     }
 }
 
@@ -395,17 +398,20 @@ void collect_field_summaries_in_order(
                 summarize_field(current, summaries.size(), stack.size()));
             descend_into_children = false;
         } else if (name == "w:r") {
-            const auto field_char = current.child("w:fldChar");
-            if (field_char != pugi::xml_node{}) {
+            for (const auto child : current.children()) {
+                if (std::string_view{child.name()} != "w:fldChar") {
+                    append_complex_field_text(child, summaries, stack);
+                    continue;
+                }
                 const auto field_char_type =
-                    std::string_view{field_char.attribute("w:fldCharType").value()};
+                    std::string_view{child.attribute("w:fldCharType").value()};
                 if (field_char_type == "begin") {
                     featherdoc::field_summary summary;
                     summary.index = summaries.size();
                     summary.complex = true;
                     summary.depth = stack.size();
-                    summary.dirty = field_attribute_is_on(field_char, "w:dirty");
-                    summary.locked = field_attribute_is_on(field_char, "w:fldLock");
+                    summary.dirty = field_attribute_is_on(child, "w:dirty");
+                    summary.locked = field_attribute_is_on(child, "w:fldLock");
                     summaries.push_back(std::move(summary));
                     stack.push_back({summaries.size() - 1U, false});
                 } else if (field_char_type == "separate") {
@@ -414,13 +420,9 @@ void collect_field_summaries_in_order(
                     }
                 } else if (field_char_type == "end") {
                     if (!stack.empty()) {
-                        auto &summary = summaries[stack.back().summary_index];
-                        summary.kind = field_kind_from_instruction(summary.instruction);
                         stack.pop_back();
                     }
                 }
-            } else {
-                append_complex_field_run_text(current, summaries, stack);
             }
             descend_into_children = false;
         }
@@ -467,7 +469,8 @@ auto append_field_to_part(featherdoc::document_error_info &last_error_info,
         return false;
     }
 
-    const auto paragraph = select_field_paragraph(container);
+    field_append_guard pending(container);
+    const auto paragraph = pending.node();
     if (paragraph == pugi::xml_node{} ||
         !append_simple_field_run(paragraph, instruction, result_text, state)) {
         set_last_error(last_error_info,
@@ -477,6 +480,7 @@ auto append_field_to_part(featherdoc::document_error_info &last_error_info,
         return false;
     }
 
+    pending.commit();
     last_error_info.clear();
     return true;
 }
@@ -524,7 +528,8 @@ auto append_complex_field_to_part(
         return false;
     }
 
-    const auto paragraph = select_field_paragraph(container);
+    field_append_guard pending(container);
+    const auto paragraph = pending.node();
     if (paragraph == pugi::xml_node{} ||
         !append_complex_field_sequence(paragraph, fragments, result_text,
                                        options.state)) {
@@ -535,6 +540,7 @@ auto append_complex_field_to_part(
         return false;
     }
 
+    pending.commit();
     last_error_info.clear();
     return true;
 }
@@ -571,30 +577,29 @@ auto replace_field_in_part(featherdoc::document_error_info &last_error_info,
                        std::string{entry_name});
         return false;
     }
-    auto instruction_attribute = field.attribute("w:instr");
-    if (instruction_attribute == pugi::xml_attribute{}) {
-        instruction_attribute = field.append_attribute("w:instr");
+    const auto previous_last = field.last_child();
+    if (!append_field_result_run(field, result_text)) {
+        if (field.last_child() != previous_last) {
+            (void)field.remove_child(field.last_child());
+        }
+        set_last_error(last_error_info,
+                       std::make_error_code(std::errc::io_error),
+                       "failed to rewrite field result text",
+                       std::string{entry_name});
+        return false;
     }
-    if (instruction_attribute == pugi::xml_attribute{} ||
-        !instruction_attribute.set_value(std::string{instruction}.c_str())) {
+    const auto replacement = field.last_child();
+    if (!featherdoc::detail::checked_set_xml_attribute_value(
+            field, "w:instr", instruction)) {
+        (void)field.remove_child(replacement);
         set_last_error(last_error_info,
                        std::make_error_code(std::errc::io_error),
                        "failed to rewrite field instruction",
                        std::string{entry_name});
         return false;
     }
-
-    for (auto child = field.first_child(); child != pugi::xml_node{};) {
-        const auto next = child.next_sibling();
-        field.remove_child(child);
-        child = next;
-    }
-    if (!append_field_result_run(field, result_text)) {
-        set_last_error(last_error_info,
-                       std::make_error_code(std::errc::io_error),
-                       "failed to rewrite field result text",
-                       std::string{entry_name});
-        return false;
+    while (field.first_child() != replacement) {
+        (void)field.remove_child(field.first_child());
     }
 
     last_error_info.clear();

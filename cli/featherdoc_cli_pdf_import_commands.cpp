@@ -47,6 +47,11 @@ auto run_import_pdf_command(std::string_view command,
     }
 
     const auto input_path = featherdoc::detail::path_from_utf8(arguments[1]);
+    if (!validate_pdf_output_paths(input_path, *options.output_path,
+                                   std::nullopt, error_message)) {
+        print_parse_error(command, error_message, json_output);
+        return 2;
+    }
     const auto import_result = featherdoc::pdf::import_pdf_text_document(
         input_path, doc, import_options);
     if (!import_result) {

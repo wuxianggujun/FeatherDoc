@@ -1,6 +1,7 @@
 #include <featherdoc/pdf/pdf_text_metrics.hpp>
 
 #include "pdf_file_io.hpp"
+#include "pdf_freetype_cache.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -9,7 +10,6 @@
 #include <filesystem>
 #include <initializer_list>
 #include <limits>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -222,7 +222,9 @@ load_glyph_advance_em_fraction(FT_Face face, FT_UInt glyph_index) noexcept {
 
 [[nodiscard]] std::optional<FreeTypeMetrics>
 load_freetype_metrics(const std::filesystem::path &font_file_path) {
-    if (font_file_path.empty() || !std::filesystem::exists(font_file_path)) {
+    std::error_code error;
+    if (font_file_path.empty() ||
+        !std::filesystem::is_regular_file(font_file_path, error)) {
         return std::nullopt;
     }
 
@@ -251,26 +253,16 @@ load_freetype_metrics(const std::filesystem::path &font_file_path) {
                            FreeTypeFacePtr(face)};
 }
 
+std::mutex &freetype_metrics_mutex() {
+    static std::mutex mutex;
+    return mutex;
+}
+
+// Callers hold freetype_metrics_mutex() through the last use of the face.
 [[nodiscard]] const FreeTypeMetrics *
 find_cached_freetype_metrics(const std::filesystem::path &font_file_path) {
-    if (font_file_path.empty()) {
-        return nullptr;
-    }
-
-    static std::mutex mutex;
-    static std::map<std::filesystem::path, std::optional<FreeTypeMetrics>>
-        cache;
-
-    const auto normalized_path =
-        std::filesystem::absolute(font_file_path).lexically_normal();
-
-    std::lock_guard<std::mutex> lock(mutex);
-    auto [entry, inserted] = cache.try_emplace(normalized_path);
-    if (inserted) {
-        entry->second = load_freetype_metrics(normalized_path);
-    }
-
-    return entry->second ? &*entry->second : nullptr;
+    static detail::FreeTypeCache<FreeTypeMetrics> cache;
+    return cache.get(font_file_path, load_freetype_metrics);
 }
 
 [[nodiscard]] std::optional<double>
@@ -429,11 +421,14 @@ double measure_text_width_points(std::string_view text, double font_size_points,
         return 0.0;
     }
 
-    if (const auto *metrics =
-            find_cached_freetype_metrics(options.font_file_path)) {
-        if (const auto width = measure_freetype_text_width_points(
-                text, font_size_points, *metrics)) {
-            return *width;
+    if (!options.font_file_path.empty()) {
+        std::lock_guard lock(freetype_metrics_mutex());
+        if (const auto *metrics =
+                find_cached_freetype_metrics(options.font_file_path)) {
+            if (const auto width = measure_freetype_text_width_points(
+                    text, font_size_points, *metrics)) {
+                return *width;
+            }
         }
     }
 
@@ -454,11 +449,14 @@ double estimate_line_height_points(double font_size_points,
         return 0.0;
     }
 
-    if (const auto *metrics =
-            find_cached_freetype_metrics(options.font_file_path)) {
-        if (const auto line_height =
-                line_height_from_freetype_points(font_size_points, *metrics)) {
-            return *line_height;
+    if (!options.font_file_path.empty()) {
+        std::lock_guard lock(freetype_metrics_mutex());
+        if (const auto *metrics =
+                find_cached_freetype_metrics(options.font_file_path)) {
+            if (const auto line_height = line_height_from_freetype_points(
+                    font_size_points, *metrics)) {
+                return *line_height;
+            }
         }
     }
 

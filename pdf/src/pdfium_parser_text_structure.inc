@@ -14,53 +14,6 @@
     return span.bounds.y_points + span.bounds.height_points / 2.0;
 }
 
-[[nodiscard]] double rect_area(const PdfRect &rect) noexcept {
-    return (std::max)(0.0, rect.width_points) *
-           (std::max)(0.0, rect.height_points);
-}
-
-[[nodiscard]] bool rect_contains_point(const PdfRect &rect, double x_points,
-                                       double y_points) noexcept {
-    return x_points >= rect.x_points && x_points <= rect_right(rect) &&
-           y_points >= rect.y_points &&
-           y_points <= rect.y_points + rect.height_points;
-}
-
-[[nodiscard]] double rect_intersection_area(const PdfRect &left,
-                                            const PdfRect &right) noexcept {
-    const double intersection_left =
-        (std::max)(left.x_points, right.x_points);
-    const double intersection_bottom =
-        (std::max)(left.y_points, right.y_points);
-    const double intersection_right =
-        (std::min)(rect_right(left), rect_right(right));
-    const double intersection_top = (std::min)(
-        left.y_points + left.height_points, right.y_points + right.height_points);
-    if (intersection_right <= intersection_left ||
-        intersection_top <= intersection_bottom) {
-        return 0.0;
-    }
-
-    return (intersection_right - intersection_left) *
-           (intersection_top - intersection_bottom);
-}
-
-[[nodiscard]] bool rect_meaningfully_overlaps_rect(const PdfRect &subject,
-                                                   const PdfRect &rect) noexcept {
-    const double subject_area = rect_area(subject);
-    if (subject_area <= 0.0) {
-        return false;
-    }
-
-    const double center_x = subject.x_points + subject.width_points / 2.0;
-    const double center_y = subject.y_points + subject.height_points / 2.0;
-    const bool center_inside_rect =
-        rect_contains_point(rect, center_x, center_y);
-    const double overlap_ratio =
-        rect_intersection_area(subject, rect) / subject_area;
-    return center_inside_rect || overlap_ratio >= 0.5;
-}
-
 void expand_rect(PdfRect &target, const PdfRect &candidate) {
     if (target.width_points <= 0.0 && target.height_points <= 0.0) {
         target = candidate;

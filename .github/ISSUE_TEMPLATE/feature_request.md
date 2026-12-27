@@ -1,27 +1,26 @@
 ---
 name: Feature request
-about: Propose a new API, behavior change, or modernization direction
+about: Suggest an API or a change in behavior / 提出功能或 API 改进建议
 title: '[Feature] '
 labels: enhancement
 assignees: ''
 
 ---
 
-**Problem**
-What limitation or pain point are you trying to solve?
+Chinese and English reports are welcome. 欢迎用中文或英文填写。
 
-**Proposed change**
-Describe the API, behavior, or project change you want.
+**Problem / 使用场景**
+What are you trying to do with FeatherDoc? Which step is difficult today?
 
-**Why this fits FeatherDoc**
-Explain why the request matches the current FeatherDoc direction rather than a
-legacy design assumption.
+**Proposed change / 建议的改进**
+Describe the desired behavior. A short example with an input and the desired
+output helps. 可以用一段代码或脱敏的输入和预期输出说明需求。
 
-**Alternatives considered**
+**Alternatives considered / 已尝试的办法**
 List other approaches you considered.
 
-**Compatibility impact**
-Does this affect:
+**Compatibility impact / 兼容性影响（如已知）**
+Mention any expected changes to the following areas.
 
 - public API
 - save/open semantics

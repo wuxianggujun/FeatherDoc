@@ -8,13 +8,16 @@
 #include "xml_traversal_helpers.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 
 namespace featherdoc::detail {
 
-[[nodiscard]] bool update_xml_space_attribute(pugi::xml_node text_node,
-                                              const char *text);
+[[nodiscard]] std::optional<std::string_view> plain_text_fragment(pugi::xml_node node);
+// Append to a new or staged run. The caller discards that run on failure.
+[[nodiscard]] bool append_run_text_content(pugi::xml_node run, std::string_view text,
+                                           const char *text_element = "w:t");
 void append_plain_text_from_xml(std::string &text, pugi::xml_node node);
 [[nodiscard]] std::string collect_plain_text_from_xml(pugi::xml_node node);
 

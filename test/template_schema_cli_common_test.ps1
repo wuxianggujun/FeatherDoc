@@ -165,18 +165,26 @@ $expandedArgumentList = Expand-TemplateSchemaArgumentList -Values @(
 Assert-Equal -Actual ($expandedArgumentList -join "|") -Expected "alpha|beta|gamma|delta" `
     -Message "Argument-list helper should trim comma-delimited values and skip blanks."
 
-$tempRoot = Join-Path $RepoRoot ".codex-temp\template-schema-cli-common-binary-test"
+$fixtureName = "template-schema-cli-common-" + [guid]::NewGuid().ToString("N")
+$tempRoot = Join-Path $RepoRoot ".codex-temp\$fixtureName"
 $resolvedTempRoot = [System.IO.Path]::GetFullPath($tempRoot)
 $allowedTempRoot = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot ".codex-temp"))
-if (-not $resolvedTempRoot.StartsWith($allowedTempRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+if ([System.IO.Path]::GetDirectoryName($resolvedTempRoot) -ne $allowedTempRoot) {
     throw "Refusing binary lookup fixture outside .codex-temp: $resolvedTempRoot"
 }
 
-if (Test-Path -LiteralPath $resolvedTempRoot) {
-    Remove-Item -LiteralPath $resolvedTempRoot -Recurse -Force
-}
-
 try {
+    $originalVsInstallDir = $env:VSINSTALLDIR
+    try {
+        $env:VSINSTALLDIR = Join-Path $resolvedTempRoot "Custom Visual Studio"
+        $customVcvars = Join-Path $env:VSINSTALLDIR "VC\Auxiliary\Build\vcvars64.bat"
+        New-TestFile -Path $customVcvars -LastWriteTimeUtc ([datetime]"2024-01-01T00:00:00Z")
+        Assert-Equal -Actual (Get-TemplateSchemaVcvarsPath) -Expected $customVcvars `
+            -Message "Template builds should respect the active Visual Studio installation."
+    } finally {
+        $env:VSINSTALLDIR = $originalVsInstallDir
+    }
+
     New-TestFile `
         -Path (Join-Path $resolvedTempRoot "old\featherdoc_cli.exe") `
         -LastWriteTimeUtc ([datetime]"2024-01-01T00:00:00Z")

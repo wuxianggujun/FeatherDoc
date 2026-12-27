@@ -6,7 +6,9 @@ param(
     [string]$PdfConsumerSourceDir = "test/install_find_package_pdf",
     [string]$ToolchainFile = "",
     [string]$Generator = "",
-    [string]$Config = "Release"
+    [string]$Config = "Release",
+    [string]$PdfInstallDir = "",
+    [string]$PdfiumDir = ""
 )
 
 Set-StrictMode -Version Latest
@@ -44,7 +46,6 @@ $resolvedInstallDir = (Resolve-RepoPath $InstallDir)
 $resolvedConsumerSourceDir = (Resolve-RepoPath $ConsumerSourceDir)
 $resolvedConsumerBuildDir = (Resolve-RepoPath $ConsumerBuildDir)
 $resolvedPdfConsumerSourceDir = (Resolve-RepoPath $PdfConsumerSourceDir)
-$pdfConsumerBuildDir = "$resolvedConsumerBuildDir-pdf"
 $resolvedToolchainFile = ""
 if ($ToolchainFile) {
     $resolvedToolchainFile = Resolve-RepoPath $ToolchainFile
@@ -146,6 +147,10 @@ function Invoke-ExpectedFailure {
     if ($exitCode -eq 0) {
         throw $UnexpectedSuccessMessage
     }
+    $diagnostic = ($standardOutput + " " + $standardError) -replace '\s+', ' '
+    if ($diagnostic -cnotmatch '\bPdf requires the separately installed FeatherDocPdf component\b') {
+        throw "Probe failed for an unexpected reason (exit $exitCode). See the CMake output above."
+    }
 }
 $missingPdfConsumerSourceDir =
     (Resolve-RepoPath "test/install_find_package_missing_pdf")
@@ -197,11 +202,18 @@ Invoke-Checked @(
     "--config",
     $Config
 )
+Invoke-Checked @(
+    "cmake",
+    "-DBUILD_DIR=$resolvedBuildDir",
+    "-DINSTALL_PREFIX=$resolvedInstallDir",
+    "-P", (Join-Path $repoRoot "test/cmake/CheckCoreInstall.cmake")
+)
 
 $configureArguments = @(
     "cmake",
     "-S",
     $resolvedConsumerSourceDir,
+    "-DFeatherDoc_DIR=$resolvedInstallDir/lib/cmake/FeatherDoc",
     "-B",
     $resolvedConsumerBuildDir,
     "-DCMAKE_PREFIX_PATH=$resolvedInstallDir",
@@ -271,74 +283,90 @@ if (-not (Test-Path -LiteralPath $installedConfig)) {
     throw "Installed package config was not found: $installedConfig"
 }
 
-$pdfComponentInstalled = Select-String `
-    -LiteralPath $installedConfig `
-    -SimpleMatch 'set(FeatherDoc_WITH_PDF "ON")' `
-    -Quiet
+function Get-ReaderFixture {
+    # ASCII only. Character offsets are byte offsets in the cross-reference table.
+    $content = 'BT /F1 14 Tf 72 720 Td (Installed FeatherDoc::Pdf component smoke) Tj ET'
+    $objects = @(
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+        ('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] ' +
+         '/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>'),
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        "<< /Length $($content.Length) >>`nstream`n$content`nendstream"
+    )
+    $pdf = "%PDF-1.4`n"
+    $size = 1 + $objects.Count
+    $xref = "xref`n0 $size`n0000000000 65535 f `n"
+    foreach ($i in 1..$objects.Count) {
+        $xref += $pdf.Length.ToString('D10', [cultureinfo]::InvariantCulture) + " 00000 n `n"
+        $pdf += "$i 0 obj`n$($objects[$i - 1])`nendobj`n"
+    }
+    return "${pdf}${xref}trailer`n<< /Size $size /Root 1 0 R >>`nstartxref`n$($pdf.Length)`n%%EOF`n"
+}
 
-if ($pdfComponentInstalled) {
-    $pdfConfigureArguments = @(
-        "cmake",
-        "-S",
-        $resolvedPdfConsumerSourceDir,
-        "-B",
-        $pdfConsumerBuildDir,
+function Build-PdfConsumer {
+    param([string]$BuildPath, [bool]$Import, [bool]$Legacy)
+    $options = @(
+        'cmake', '-S', $resolvedPdfConsumerSourceDir, '-B', $BuildPath,
         "-DCMAKE_PREFIX_PATH=$resolvedInstallDir",
+        "-DFeatherDoc_DIR=$resolvedInstallDir/lib/cmake/FeatherDoc",
+        "-DFeatherDocPdf_DIR=$pdfConfigDir",
+        "-DTEST_IMPORT:BOOL=$Import",
+        "-DTEST_LEGACY_COMPONENT:BOOL=$Legacy",
         "-DCMAKE_BUILD_TYPE=$Config"
     )
-    if ($Generator) {
-        $pdfConfigureArguments += @("-G", $Generator)
-    }
-    if ($resolvedToolchainFile) {
-        $pdfConfigureArguments += "-DCMAKE_TOOLCHAIN_FILE=$resolvedToolchainFile"
-    }
+    if ($Generator) { $options += @('-G', $Generator) }
+    if ($resolvedToolchainFile) { $options += "-DCMAKE_TOOLCHAIN_FILE=$resolvedToolchainFile" }
+    if ($Import -and $PdfiumDir) { $options += "-DPDFium_DIR=$(Resolve-RepoPath $PdfiumDir)" }
+    Invoke-Checked $options
+    Invoke-Checked @('cmake', '--build', $BuildPath, '--config', $Config)
+}
 
-    Invoke-Checked $pdfConfigureArguments
-    Invoke-Checked @(
-        "cmake",
-        "--build",
-        $pdfConsumerBuildDir,
-        "--config",
-        $Config
-    )
-
-    $pdfExecutablePaths = @(
-        (Join-Path $pdfConsumerBuildDir "featherdoc_install_pdf_smoke.exe"),
-        (Join-Path (Join-Path $pdfConsumerBuildDir $Config) `
-            "featherdoc_install_pdf_smoke.exe")
-    )
-    $pdfConsumerExecutable = $pdfExecutablePaths |
-        Where-Object { Test-Path -LiteralPath $_ } |
-        Select-Object -First 1
-    if (-not $pdfConsumerExecutable) {
-        throw "PDF consumer executable was not produced under $pdfConsumerBuildDir"
+if ($PdfInstallDir) {
+    $pdfPrefix = Resolve-RepoPath $PdfInstallDir
+    $pdfConfigDir = Join-Path $pdfPrefix 'lib/cmake/FeatherDocPdf'
+    $writer = Test-Path -LiteralPath (Join-Path $pdfConfigDir 'FeatherDocPdfTargets.cmake') -PathType Leaf
+    $reader = Test-Path -LiteralPath (Join-Path $pdfConfigDir 'FeatherDocPdfImportTargets.cmake') -PathType Leaf
+    if ((-not $writer -and -not $reader) -or
+        -not (Test-Path -LiteralPath (Join-Path $pdfConfigDir 'FeatherDocPdfConfig.cmake') -PathType Leaf)) {
+        throw "Missing FeatherDocPdf installation under $pdfPrefix"
     }
-
-    $unicodePdfName =
-        "FeatherDoc-PDF-" +
-        [char]0x4E2D + [char]0x6587 + "-" +
-        [char]0x65E5 + [char]0x672C + [char]0x8A9E + "-" +
-        [char]::ConvertFromUtf32(0x1F642) +
-        ".pdf"
-    $outputPdf = Join-Path $pdfConsumerBuildDir $unicodePdfName
-    Invoke-Checked @($pdfConsumerExecutable, $outputPdf)
-
-    if (-not (Test-Path -LiteralPath $outputPdf)) {
-        throw "Expected smoke PDF was not created: $outputPdf"
+    $unicodePdfName = [IO.Path]::ChangeExtension($unicodeOutputName, '.pdf')
+    try {
+        $env:PATH = "$(Join-Path $pdfPrefix 'bin');$installBinDir;$originalPath"
+        foreach ($legacy in @($false, $true)) {
+            $api = if ($legacy) { 'legacy' } else { 'direct' }
+            $fixture = $null
+            foreach ($import in @($false, $true)) {
+                if (($import -and -not $reader) -or (-not $import -and -not $writer)) { continue }
+                $direction = if ($import) { 'import' } else { 'pdf' }
+                $work = "$resolvedConsumerBuildDir-$direction-$api"
+                Build-PdfConsumer -BuildPath $work -Import $import -Legacy $legacy
+                $exe = "featherdoc_install_$($direction)_smoke.exe"
+                $program = @((Join-Path (Join-Path $work $Config) $exe), (Join-Path $work $exe)) |
+                    Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+                if (-not $program) { throw "Missing $exe under $work" }
+                if (-not $import) {
+                    $fixture = Join-Path $work $unicodePdfName
+                    Invoke-Checked @($program, $fixture)
+                    $bytes = [IO.File]::ReadAllBytes($fixture)
+                    if ($bytes.Length -lt 5 -or [Text.Encoding]::ASCII.GetString($bytes, 0, 5) -ne '%PDF-') {
+                        throw "Invalid PDF output: $fixture"
+                    }
+                } else {
+                    if (-not $writer) {
+                        $fixture = Join-Path $work $unicodePdfName
+                        [IO.File]::WriteAllText($fixture, (Get-ReaderFixture), [Text.Encoding]::ASCII)
+                    }
+                    Invoke-Checked @($program, $fixture, (Join-Path $work $unicodeOutputName))
+                }
+                Write-Host "Verified $direction using the $api package request."
+            }
+        }
+    } finally {
+        $env:PATH = $originalPath
     }
-    $pdfBytes = [System.IO.File]::ReadAllBytes($outputPdf)
-    if ($pdfBytes.Length -lt 5 -or
-        [System.Text.Encoding]::ASCII.GetString($pdfBytes, 0, 5) -ne "%PDF-") {
-        throw "Generated smoke output does not have a PDF signature: $outputPdf"
-    }
-
-    Write-Host "Installed Pdf component was consumed successfully."
-    Write-Host "Consumer PDF: $outputPdf"
 } else {
-    if (Test-Path -LiteralPath $missingPdfConsumerBuildDir) {
-        Remove-Item -LiteralPath $missingPdfConsumerBuildDir -Recurse -Force
-    }
-
     $missingPdfConfigureArguments = @(
         "cmake",
         "-S",
@@ -346,6 +374,8 @@ if ($pdfComponentInstalled) {
         "-B",
         $missingPdfConsumerBuildDir,
         "-DCMAKE_PREFIX_PATH=$resolvedInstallDir",
+        "-DFeatherDoc_DIR=$resolvedInstallDir/lib/cmake/FeatherDoc",
+        "-DCMAKE_DISABLE_FIND_PACKAGE_FeatherDocPdf=TRUE",
         "-DCMAKE_BUILD_TYPE=$Config"
     )
     if ($Generator) {

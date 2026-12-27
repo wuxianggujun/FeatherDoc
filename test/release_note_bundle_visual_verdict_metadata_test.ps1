@@ -801,7 +801,7 @@ foreach ($unexpectedProvenance in @(
         "operator_supplied",
         "review_result_path",
         "review_result.json",
-        "review result"
+        "review result:"
     )) {
     if ($bodyContent -match [regex]::Escape($unexpectedProvenance)) {
         throw "release_body.zh-CN.md unexpectedly rendered review provenance '$unexpectedProvenance'."

@@ -3,6 +3,7 @@
 #include "pdf_file_io.hpp"
 
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <memory>
 #include <string>
@@ -41,6 +42,63 @@ struct HbFontCloser {
 };
 
 template <typename T, typename Closer> using HbPtr = std::unique_ptr<T, Closer>;
+
+using FontBytes = std::shared_ptr<const detail::binary_file_buffer>;
+
+struct FontBytesEntry {
+    std::filesystem::path path;
+    std::filesystem::file_time_type modified;
+    std::uintmax_t size{};
+    FontBytes bytes;
+};
+
+thread_local std::array<FontBytesEntry, 4> font_bytes_cache;
+
+void discard_font_bytes(const FontBytes &bytes) {
+    for (auto &entry : font_bytes_cache) {
+        if (entry.bytes == bytes) {
+            entry = {};
+            break;
+        }
+    }
+}
+
+[[nodiscard]] FontBytes load_font_bytes(const std::filesystem::path &path) {
+    // Keep repeated measurements local to each thread and bound cache memory.
+    constexpr std::uintmax_t max_cached_font_size = 16U * 1024U * 1024U;
+    auto &cache = font_bytes_cache;
+    std::error_code error;
+    const auto key = std::filesystem::absolute(path, error).lexically_normal();
+    if (error) {
+        return std::make_shared<const detail::binary_file_buffer>(
+            detail::read_binary_file(path));
+    }
+    const auto size = std::filesystem::file_size(key, error);
+    const auto modified = error ? std::filesystem::file_time_type{}
+                                : std::filesystem::last_write_time(key, error);
+    const auto found = std::find_if(cache.begin(), cache.end(),
+                                    [&](const FontBytesEntry &entry) {
+        return entry.bytes && entry.path == key;
+    });
+    if (found != cache.end()) {
+        if (!error && found->modified == modified && found->size == size) {
+            std::rotate(cache.begin(), found, found + 1);
+            return cache.front().bytes;
+        }
+        // Never resurrect a prior version when a path is reused.
+        *found = {};
+        std::rotate(found, found + 1, cache.end());
+    }
+    const auto bytes = std::make_shared<const detail::binary_file_buffer>(
+        detail::read_binary_file(key));
+    if (!error && size <= max_cached_font_size && !bytes->empty() &&
+        bytes->size() == size &&
+        std::filesystem::last_write_time(key, error) == modified && !error) {
+        std::move_backward(cache.begin(), cache.end() - 1, cache.end());
+        cache.front() = FontBytesEntry{key, modified, size, bytes};
+    }
+    return bytes;
+}
 
 [[nodiscard]] double hb_position_to_points(hb_position_t value,
                                            double scale) noexcept {
@@ -153,34 +211,39 @@ PdfGlyphRun shape_pdf_text(std::string_view text,
         run.error_message = "Font path is empty";
         return run;
     }
-    if (!std::filesystem::exists(options.font_file_path)) {
+    std::error_code path_error;
+#if !defined(FEATHERDOC_ENABLE_PDF_TEXT_SHAPER)
+    if (!std::filesystem::exists(options.font_file_path, path_error)) {
         run.error_message = "Font path does not exist: " +
                             detail::path_for_diagnostic(options.font_file_path);
-        return run;
+    } else {
+        run.error_message = "PDF text shaping is not enabled";
     }
+    return run;
+#else
     if (text.size() >
         static_cast<std::size_t>(std::numeric_limits<int>::max())) {
         run.error_message = "Text is too large for HarfBuzz shaping";
         return run;
     }
-
-#if !defined(FEATHERDOC_ENABLE_PDF_TEXT_SHAPER)
-    run.error_message = "PDF text shaping is not enabled";
-    return run;
-#else
-    const auto font_data = detail::read_binary_file(options.font_file_path);
+    const auto font_data = load_font_bytes(options.font_file_path);
     HbPtr<hb_blob_t, HbBlobCloser> source_blob(
-        font_data.empty() ||
-                font_data.size() >
+        font_data->empty() ||
+                font_data->size() >
                     static_cast<std::size_t>(
                         std::numeric_limits<unsigned int>::max())
             ? nullptr
             : hb_blob_create(
-                  reinterpret_cast<const char *>(font_data.data()),
-                  static_cast<unsigned int>(font_data.size()),
-                  HB_MEMORY_MODE_DUPLICATE, nullptr, nullptr));
+                  reinterpret_cast<const char *>(font_data->data()),
+                  static_cast<unsigned int>(font_data->size()),
+                  // font_data outlives the blob, face, and font.
+                  HB_MEMORY_MODE_READONLY, nullptr, nullptr));
     if (!source_blob) {
-        run.error_message = "Unable to load font for shaping: " +
+        discard_font_bytes(font_data);
+        const bool missing = !std::filesystem::exists(options.font_file_path, path_error)
+                             && !path_error;
+        run.error_message = (missing ? "Font path does not exist: "
+                                     : "Unable to load font for shaping: ") +
                             detail::path_for_diagnostic(options.font_file_path);
         return run;
     }
@@ -188,6 +251,7 @@ PdfGlyphRun shape_pdf_text(std::string_view text,
     HbPtr<hb_face_t, HbFaceCloser> face(
         hb_face_create_or_fail(source_blob.get(), 0));
     if (!face) {
+        discard_font_bytes(font_data);
         run.error_message = "Unable to create HarfBuzz face: " +
                             detail::path_for_diagnostic(options.font_file_path);
         return run;
@@ -195,6 +259,7 @@ PdfGlyphRun shape_pdf_text(std::string_view text,
 
     const auto units_per_em = hb_face_get_upem(face.get());
     if (units_per_em == 0U) {
+        discard_font_bytes(font_data);
         run.error_message = "HarfBuzz face has zero units per em: " +
                             detail::path_for_diagnostic(options.font_file_path);
         return run;

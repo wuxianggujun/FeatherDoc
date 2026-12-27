@@ -1,9 +1,9 @@
 #include "pdf_document_adapter_images.hpp"
 
 #include "pdf_document_adapter_render.hpp"
+#include "pdf_file_io.hpp"
 
 #include <algorithm>
-#include <functional>
 #include <system_error>
 #include <utility>
 
@@ -60,11 +60,6 @@ std::string image_extension_for_content_type(std::string_view content_type) {
     return {};
 }
 
-bool is_pdfio_supported_image_content_type(std::string_view content_type) {
-    return content_type == "image/png" || content_type == "image/jpeg" ||
-           content_type == "image/jpg";
-}
-
 double image_dpi(const PdfDocumentAdapterOptions &options) noexcept {
     return options.image_default_dpi > 0.0 ? options.image_default_dpi : 96.0;
 }
@@ -72,28 +67,6 @@ double image_dpi(const PdfDocumentAdapterOptions &options) noexcept {
 double pixels_to_points(std::uint32_t pixels,
                         const PdfDocumentAdapterOptions &options) {
     return static_cast<double>(pixels) * 72.0 / image_dpi(options);
-}
-
-std::filesystem::path
-inline_image_output_path(const featherdoc::inline_image_info &image,
-                         std::string_view extension) {
-    const auto key = image.entry_name.empty() ? image.display_name
-                                             : image.entry_name;
-    const auto hash = std::hash<std::string>{}(key);
-    return std::filesystem::temp_directory_path() /
-           ("featherdoc-pdf-inline-image-" + std::to_string(image.index) +
-           "-" + std::to_string(hash) + std::string{extension});
-}
-
-std::filesystem::path
-drawing_image_output_path(const featherdoc::drawing_image_info &image,
-                          std::string_view extension) {
-    const auto key = image.entry_name.empty() ? image.display_name
-                                             : image.entry_name;
-    const auto hash = std::hash<std::string>{}(key);
-    return std::filesystem::temp_directory_path() /
-           ("featherdoc-pdf-drawing-image-" + std::to_string(image.index) +
-            "-" + std::to_string(hash) + std::string{extension});
 }
 
 void scale_image_to_fit(double &width_points, double &height_points,
@@ -228,23 +201,17 @@ void emit_inline_image(featherdoc::Document &document,
         return;
     }
 
-    const auto source_path = inline_image_output_path(image, extension);
-    std::error_code remove_error;
-    std::filesystem::remove(source_path, remove_error);
-
-    if (!document.extract_inline_image(image.index, source_path)) {
-        return;
-    }
-
-    if (!is_pdfio_supported_image_content_type(image.content_type)) {
-        std::filesystem::remove(source_path, remove_error);
+    std::error_code error;
+    const auto directory = std::filesystem::temp_directory_path(error);
+    TemporaryFile temp;
+    if (error || !temp.reserve(directory, extension) || !temp.close() ||
+        !document.extract_inline_image(image.index, temp.path())) {
         return;
     }
 
     auto width_points = pixels_to_points(image.width_px, options);
     auto height_points = pixels_to_points(image.height_px, options);
     if (width_points <= 0.0 || height_points <= 0.0) {
-        std::filesystem::remove(source_path, remove_error);
         return;
     }
 
@@ -260,12 +227,13 @@ void emit_inline_image(featherdoc::Document &document,
     const auto bottom = top - height_points;
     page->images.push_back(PdfImage{
         PdfRect{options.margin_left_points, bottom, width_points, height_points},
-        source_path,
+        temp.path(),
         image.content_type,
         image.display_name.empty() ? image.entry_name : image.display_name,
         true,
         true,
     });
+    temp.release();
 
     current_y = bottom - options.image_spacing_after_points;
 }
@@ -284,23 +252,17 @@ void emit_floating_image(featherdoc::Document &document,
         return;
     }
 
-    const auto source_path = drawing_image_output_path(image, extension);
-    std::error_code remove_error;
-    std::filesystem::remove(source_path, remove_error);
-
-    if (!document.extract_drawing_image(image.index, source_path)) {
-        return;
-    }
-
-    if (!is_pdfio_supported_image_content_type(image.content_type)) {
-        std::filesystem::remove(source_path, remove_error);
+    std::error_code error;
+    const auto directory = std::filesystem::temp_directory_path(error);
+    TemporaryFile temp;
+    if (error || !temp.reserve(directory, extension) || !temp.close() ||
+        !document.extract_drawing_image(image.index, temp.path())) {
         return;
     }
 
     auto width_points = pixels_to_points(image.width_px, options);
     auto height_points = pixels_to_points(image.height_px, options);
     if (width_points <= 0.0 || height_points <= 0.0) {
-        std::filesystem::remove(source_path, remove_error);
         return;
     }
 
@@ -312,7 +274,7 @@ void emit_floating_image(featherdoc::Document &document,
     PdfImage pdf_image{
         PdfRect{image_x, image_top - height_points, width_points,
                 height_points},
-        source_path,
+        temp.path(),
         image.content_type,
         image.display_name.empty() ? image.entry_name : image.display_name,
         true,
@@ -329,6 +291,7 @@ void emit_floating_image(featherdoc::Document &document,
     }
 
     page.images.push_back(std::move(pdf_image));
+    temp.release();
 }
 
 void emit_inline_images(featherdoc::Document &document,

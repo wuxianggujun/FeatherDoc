@@ -6,33 +6,40 @@ file(TO_CMAKE_PATH
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/FeatherDocCopyRuntimeDlls.cmake"
     FEATHERDOC_COPY_RUNTIME_DLLS_SCRIPT)
 
-function(featherdoc_copy_runtime_dlls target_name)
-    if(WIN32)
-        # Copy transitive runtime DLLs next to executables so CTest can run
-        # without depending on an ad hoc PATH setup.
+function(featherdoc_writer_runtime_targets output)
+    set(targets "")
+    if(FEATHERDOC_BUILD_PDF AND TARGET FeatherDocPdf)
+        list(APPEND targets PNG::PNG Freetype::Freetype ZLIB::ZLIB)
+        if(FEATHERDOC_PDF_WITH_HARFBUZZ)
+            list(APPEND targets harfbuzz::harfbuzz harfbuzz::harfbuzz-subset)
+        endif()
+    endif()
+    set(${output} "${targets}" PARENT_SCOPE)
+endfunction()
+
+function(featherdoc_collect_writer_runtime_dlls out_var config)
         set(copy_runtime_dlls_extra)
-        foreach(runtime_target IN ITEMS
-            PNG::PNG
-            Freetype::Freetype
-            harfbuzz::harfbuzz
-            harfbuzz::harfbuzz-subset
-        )
-            featherdoc_get_imported_runtime_file(runtime_dll "${runtime_target}")
+        featherdoc_writer_runtime_targets(writer_targets)
+        foreach(runtime_target IN LISTS writer_targets)
+            featherdoc_get_imported_runtime_file(runtime_dll "${runtime_target}" "${config}")
             if(NOT runtime_dll STREQUAL "")
                 file(TO_CMAKE_PATH "${runtime_dll}" runtime_dll)
                 list(APPEND copy_runtime_dlls_extra "${runtime_dll}")
             endif()
         endforeach()
         set(copy_runtime_companion_names
-            zlib1.dll
-            bz2.dll
             brotlicommon.dll
             brotlidec.dll
             brotlienc.dll
         )
         foreach(runtime_dll IN LISTS copy_runtime_dlls_extra)
             get_filename_component(runtime_dir "${runtime_dll}" DIRECTORY)
-            foreach(companion_name IN LISTS copy_runtime_companion_names)
+            if(runtime_dir MATCHES "/[Dd][Ee][Bb][Uu][Gg]/bin$")
+                set(zlib_and_bzip2 zlibd1.dll bz2d.dll)
+            else()
+                set(zlib_and_bzip2 zlib1.dll bz2.dll)
+            endif()
+            foreach(companion_name IN LISTS copy_runtime_companion_names zlib_and_bzip2)
                 set(companion_dll "${runtime_dir}/${companion_name}")
                 if(EXISTS "${companion_dll}")
                     list(APPEND copy_runtime_dlls_extra "${companion_dll}")
@@ -42,12 +49,39 @@ function(featherdoc_copy_runtime_dlls target_name)
         if(copy_runtime_dlls_extra)
             list(REMOVE_DUPLICATES copy_runtime_dlls_extra)
         endif()
+        set(${out_var} "${copy_runtime_dlls_extra}" PARENT_SCOPE)
+endfunction()
 
+function(featherdoc_copy_runtime_dlls target_name)
+    if(WIN32)
+        # CLI tests can copy the runtime of the CLI they launch.
+        set(runtime_owner "${target_name}")
+        if(ARGC GREATER 1)
+            set(runtime_owner "${ARGV1}")
+        endif()
         set(copy_runtime_dlls_extra_lines "")
-        foreach(runtime_dll IN LISTS copy_runtime_dlls_extra)
-            string(APPEND copy_runtime_dlls_extra_lines
-                "list(APPEND FEATHERDOC_COPY_RUNTIME_DLLS_DLLS \"${runtime_dll}\")\n")
-        endforeach()
+        if(CMAKE_CONFIGURATION_TYPES)
+            foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES)
+                featherdoc_collect_writer_runtime_dlls(runtime_dlls "${config}")
+                if(runtime_dlls)
+                    string(APPEND copy_runtime_dlls_extra_lines
+                        "$<$<CONFIG:${config}>:list(APPEND FEATHERDOC_COPY_RUNTIME_DLLS_DLLS \"${runtime_dlls}\")\n>")
+                endif()
+            endforeach()
+        else()
+            featherdoc_collect_writer_runtime_dlls(runtime_dlls "${CMAKE_BUILD_TYPE}")
+            if(runtime_dlls)
+                set(copy_runtime_dlls_extra_lines
+                    "list(APPEND FEATHERDOC_COPY_RUNTIME_DLLS_DLLS \"${runtime_dlls}\")\n")
+            endif()
+        endif()
+
+        if(NOT copy_runtime_dlls_extra_lines STREQUAL "")
+            # Test targets can acquire links after their helper is called.
+            set(links "$<TARGET_PROPERTY:${runtime_owner},LINK_LIBRARIES>")
+            set(copy_runtime_dlls_extra_lines
+                "if($<IN_LIST:FeatherDoc::Pdf,${links}>)\n${copy_runtime_dlls_extra_lines}endif()\n")
+        endif()
 
         # TARGET_RUNTIME_DLLS and TARGET_FILE_DIR are configuration-dependent
         # with multi-config generators.  Generate one script per configuration
@@ -57,10 +91,12 @@ function(featherdoc_copy_runtime_dlls target_name)
             "${CMAKE_CURRENT_BINARY_DIR}/${target_name}_copy_runtime_dlls_$<CONFIG>.cmake")
         set(copy_runtime_dlls_content [=[
 set(FEATHERDOC_COPY_RUNTIME_DLLS_DEST "$<TARGET_FILE_DIR:@TARGET_NAME@>")
-set(FEATHERDOC_COPY_RUNTIME_DLLS_DLLS "$<TARGET_RUNTIME_DLLS:@TARGET_NAME@>")
+set(FEATHERDOC_COPY_RUNTIME_DLLS_DLLS "$<TARGET_RUNTIME_DLLS:@RUNTIME_OWNER@>")
 @EXTRA_RUNTIME_DLLS@
 include("@COMMON_SCRIPT@")
 ]=])
+        string(REPLACE "@RUNTIME_OWNER@" "${runtime_owner}"
+            copy_runtime_dlls_content "${copy_runtime_dlls_content}")
         string(REPLACE "@TARGET_NAME@" "${target_name}"
             copy_runtime_dlls_content "${copy_runtime_dlls_content}")
         string(REPLACE "@EXTRA_RUNTIME_DLLS@" "${copy_runtime_dlls_extra_lines}"
@@ -79,7 +115,7 @@ include("@COMMON_SCRIPT@")
     endif()
 endfunction()
 
-function(featherdoc_get_imported_runtime_file out_var target_name)
+function(featherdoc_get_imported_runtime_file out_var target_name config)
     if(NOT TARGET ${target_name})
         set(${out_var} "" PARENT_SCOPE)
         return()
@@ -98,7 +134,8 @@ function(featherdoc_get_imported_runtime_file out_var target_name)
         IMPORTED_IMPLIB_DEBUG
         IMPORTED_IMPLIB_NOCONFIG
         IMPORTED_IMPLIB)
-    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    string(TOUPPER "${config}" config_upper)
+    if(config_upper STREQUAL "DEBUG")
         set(runtime_property_names
             IMPORTED_LOCATION_DEBUG
             IMPORTED_IMPLIB_DEBUG
@@ -127,7 +164,7 @@ function(featherdoc_get_imported_runtime_file out_var target_name)
     if(runtime_location STREQUAL "")
         if(target_name STREQUAL "PNG::PNG")
             set(runtime_variable_names PNG_LIBRARY_RELEASE PNG_LIBRARY_DEBUG PNG_LIBRARY)
-            if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+            if(config_upper STREQUAL "DEBUG")
                 set(runtime_variable_names PNG_LIBRARY_DEBUG PNG_LIBRARY_RELEASE PNG_LIBRARY)
             endif()
             foreach(variable_name IN LISTS runtime_variable_names)
@@ -145,7 +182,7 @@ function(featherdoc_get_imported_runtime_file out_var target_name)
                 FEATHERDOC_FREETYPE_LIBRARY_RELEASE
                 FEATHERDOC_FREETYPE_LIBRARY_DEBUG
                 FREETYPE_LIBRARY)
-            if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+            if(config_upper STREQUAL "DEBUG")
                 set(runtime_variable_names
                     FREETYPE_LIBRARY_DEBUG
                     FEATHERDOC_FREETYPE_LIBRARY_DEBUG
@@ -166,7 +203,7 @@ function(featherdoc_get_imported_runtime_file out_var target_name)
                 HARFBUZZ_SUBSET_LIBRARY_RELEASE
                 HARFBUZZ_SUBSET_LIBRARY_DEBUG
                 HARFBUZZ_SUBSET_LIBRARY)
-            if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+            if(config_upper STREQUAL "DEBUG")
                 set(runtime_variable_names
                     HARFBUZZ_SUBSET_LIBRARY_DEBUG
                     HARFBUZZ_SUBSET_LIBRARY_RELEASE
@@ -185,7 +222,7 @@ function(featherdoc_get_imported_runtime_file out_var target_name)
                 HARFBUZZ_LIBRARY_RELEASE
                 HARFBUZZ_LIBRARY_DEBUG
                 HARFBUZZ_LIBRARY)
-            if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+            if(config_upper STREQUAL "DEBUG")
                 set(runtime_variable_names
                     HARFBUZZ_LIBRARY_DEBUG
                     HARFBUZZ_LIBRARY_RELEASE
@@ -229,51 +266,51 @@ function(featherdoc_get_imported_runtime_file out_var target_name)
     set(${out_var} "${runtime_location}" PARENT_SCOPE)
 endfunction()
 
-function(featherdoc_get_imported_runtime_dir out_var target_name)
-    featherdoc_get_imported_runtime_file(runtime_location ${target_name})
-    if(runtime_location STREQUAL "")
-        set(${out_var} "" PARENT_SCOPE)
-        return()
-    endif()
-
-    get_filename_component(runtime_dir "${runtime_location}" DIRECTORY)
-    set(${out_var} "${runtime_dir}" PARENT_SCOPE)
-endfunction()
-
-function(featherdoc_collect_pdf_runtime_environment out_var include_pdfium_dir)
+function(featherdoc_pdf_runtime_environment_for_config out_var include_pdfium_dir config)
     set(runtime_dirs)
 
-    featherdoc_get_imported_runtime_dir(png_runtime_dir PNG::PNG)
-    if(NOT png_runtime_dir STREQUAL "")
-        list(APPEND runtime_dirs "${png_runtime_dir}")
-    endif()
+    featherdoc_writer_runtime_targets(writer_targets)
+    foreach(runtime_target IN LISTS writer_targets)
+        featherdoc_get_imported_runtime_file(runtime_dll "${runtime_target}" "${config}")
+        if(NOT runtime_dll STREQUAL "")
+            get_filename_component(runtime_dir "${runtime_dll}" DIRECTORY)
+            list(APPEND runtime_dirs "${runtime_dir}")
+        endif()
+    endforeach()
 
-    featherdoc_get_imported_runtime_dir(freetype_runtime_dir Freetype::Freetype)
-    if(NOT freetype_runtime_dir STREQUAL "")
-        list(APPEND runtime_dirs "${freetype_runtime_dir}")
-    endif()
-
-    featherdoc_get_imported_runtime_dir(harfbuzz_runtime_dir harfbuzz::harfbuzz)
-    if(NOT harfbuzz_runtime_dir STREQUAL "")
-        list(APPEND runtime_dirs "${harfbuzz_runtime_dir}")
-    endif()
-
-    featherdoc_get_imported_runtime_dir(harfbuzz_subset_runtime_dir
-        harfbuzz::harfbuzz-subset)
-    if(NOT harfbuzz_subset_runtime_dir STREQUAL "")
-        list(APPEND runtime_dirs "${harfbuzz_subset_runtime_dir}")
-    endif()
-
-    if(include_pdfium_dir AND DEFINED FEATHERDOC_RESOLVED_PDFIUM_OUT_DIR AND
+    if(include_pdfium_dir AND FEATHERDOC_BUILD_PDF_IMPORT AND
+       DEFINED FEATHERDOC_RESOLVED_PDFIUM_OUT_DIR AND
        NOT "${FEATHERDOC_RESOLVED_PDFIUM_OUT_DIR}" STREQUAL "")
         list(APPEND runtime_dirs "${FEATHERDOC_RESOLVED_PDFIUM_OUT_DIR}")
     endif()
 
     list(REMOVE_DUPLICATES runtime_dirs)
     if(runtime_dirs)
-        string(JOIN ";" runtime_path ${runtime_dirs})
-        set(${out_var} "PATH=${runtime_path};$ENV{PATH}" PARENT_SCOPE)
+        if(WIN32)
+            list(JOIN runtime_dirs ";" runtime_path)
+            string(REPLACE ";" "\\;" runtime_path "${runtime_path};$ENV{PATH}")
+        else()
+            list(JOIN runtime_dirs ":" runtime_path)
+            string(APPEND runtime_path ":$ENV{PATH}")
+        endif()
+        set(${out_var} "PATH=${runtime_path}" PARENT_SCOPE)
     else()
         set(${out_var} "" PARENT_SCOPE)
     endif()
+endfunction()
+
+function(featherdoc_collect_pdf_runtime_environment out_var include_pdfium_dir)
+    if(CMAKE_CONFIGURATION_TYPES)
+        set(environment "")
+        foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES)
+            featherdoc_pdf_runtime_environment_for_config(value "${include_pdfium_dir}" "${config}")
+            if(NOT value STREQUAL "")
+                string(APPEND environment "$<$<CONFIG:${config}>:${value}>")
+            endif()
+        endforeach()
+    else()
+        featherdoc_pdf_runtime_environment_for_config(environment
+            "${include_pdfium_dir}" "${CMAKE_BUILD_TYPE}")
+    endif()
+    set(${out_var} "${environment}" PARENT_SCOPE)
 endfunction()

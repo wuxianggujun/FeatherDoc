@@ -6,11 +6,37 @@ struct PdfioErrorState {
 };
 
 struct PdfOutputStream {
-    std::ofstream stream;
-    bool write_failed{false};
+    detail::TemporaryFile pending;
+    bool failed{false};
 
-    explicit PdfOutputStream(const std::filesystem::path &path)
-        : stream(path, std::ios::binary | std::ios::trunc) {}
+    [[nodiscard]] ssize_t write(const void *data, std::size_t size) {
+        if (failed || data == nullptr ||
+            size > static_cast<std::size_t>((std::numeric_limits<ssize_t>::max)()) ||
+            std::fwrite(data, 1U, size, pending.stream()) != size) {
+            failed = true;
+            return -1;
+        }
+        return static_cast<ssize_t>(size);
+    }
+
+    [[nodiscard]] bool commit(const std::filesystem::path &destination,
+                              std::uintmax_t &bytes_written) {
+        if (!pending.close() || failed) {
+            return false;
+        }
+        std::error_code error;
+        const auto size = std::filesystem::file_size(pending.path(), error);
+        if (error || size == 0U) {
+            return false;
+        }
+        std::filesystem::rename(pending.path(), destination, error);
+        if (error) {
+            return false;
+        }
+        pending.release();
+        bytes_written = size;
+        return true;
+    }
 };
 
 [[nodiscard]] bool has_only_ascii_bytes(std::string_view value) noexcept {
@@ -22,19 +48,7 @@ struct PdfOutputStream {
 ssize_t pdfio_output_callback(void *data, const void *buffer,
                               std::size_t byte_count) {
     auto *output = static_cast<PdfOutputStream *>(data);
-    if (output == nullptr || buffer == nullptr ||
-        byte_count > static_cast<std::size_t>(
-                         std::numeric_limits<std::streamsize>::max())) {
-        return -1;
-    }
-
-    output->stream.write(static_cast<const char *>(buffer),
-                         static_cast<std::streamsize>(byte_count));
-    if (!output->stream) {
-        output->write_failed = true;
-        return -1;
-    }
-    return static_cast<ssize_t>(byte_count);
+    return output ? output->write(buffer, byte_count) : -1;
 }
 
 bool pdfio_error_callback(pdfio_file_t *, const char *message, void *data) {

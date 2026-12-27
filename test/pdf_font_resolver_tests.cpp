@@ -1,5 +1,6 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
+#include "pdf_test_font_file.hpp"
 
 #include <featherdoc/pdf/pdf_font_resolver.hpp>
 
@@ -211,8 +212,10 @@ TEST_CASE(
         return;
     }
 
+    const featherdoc::pdf::test::TemporaryFont mapped;
+    mapped.install(latin_font);
     featherdoc::pdf::PdfFontResolver resolver({
-        {featherdoc::pdf::PdfFontMapping{"Unit Latin", latin_font},
+        {featherdoc::pdf::PdfFontMapping{"Unit Latin", mapped.path},
          featherdoc::pdf::PdfFontMapping{"Unit CJK", cjk_font}},
         {},
         {},
@@ -225,6 +228,12 @@ TEST_CASE(
     CHECK_EQ(resolved.font_family, "Unit CJK");
     CHECK_EQ(resolved.font_file_path, cjk_font);
     CHECK(resolved.unicode);
+
+    mapped.install(cjk_font);
+    const auto refreshed = resolver.resolve(
+        "Unit Latin", "Unit CJK", utf8_from_codepoint(*selected_codepoint));
+    CHECK_EQ(refreshed.font_family, "Unit Latin");
+    CHECK_EQ(refreshed.font_file_path, mapped.path);
 }
 
 TEST_CASE("font resolver keeps Latin mappings non-Unicode") {

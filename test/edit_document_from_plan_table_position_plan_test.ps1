@@ -1,7 +1,8 @@
 param(
     [string]$RepoRoot,
     [string]$BuildDir,
-    [string]$WorkingDir
+    [string]$WorkingDir,
+    [string]$CliPath
 )
 
 Set-StrictMode -Version Latest
@@ -91,7 +92,11 @@ $resolvedBuildDir = (Resolve-Path $BuildDir).Path
 $resolvedWorkingDir = [System.IO.Path]::GetFullPath($WorkingDir)
 $scriptPath = Join-Path $resolvedRepoRoot "scripts\edit_document_from_plan.ps1"
 $sampleDocx = Join-Path $resolvedRepoRoot "samples\chinese_invoice_template.docx"
-$cliPath = Join-Path $resolvedBuildDir "featherdoc_cli.exe"
+if ([string]::IsNullOrWhiteSpace($CliPath)) {
+    . (Join-Path $resolvedRepoRoot "scripts/template_schema_cli_common.ps1")
+    $CliPath = Find-TemplateSchemaCliBinary -SearchRoot $resolvedBuildDir
+    if (-not $CliPath) { throw "Could not find featherdoc_cli under $resolvedBuildDir." }
+}
 
 New-Item -ItemType Directory -Path $resolvedWorkingDir -Force | Out-Null
 

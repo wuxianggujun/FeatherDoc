@@ -133,6 +133,18 @@ $cmakeLists = @(
         ForEach-Object { Get-Content -Raw -Encoding UTF8 -LiteralPath $_.FullName }
 ) -join "`n"
 
+foreach ($entry in @($readme, $readmeZh, $englishIndex, $chineseIndex)) {
+    Assert-ContainsText -Text $entry -ExpectedText "https://github.com/wuxianggujun/FeatherDoc/issues/new/choose" `
+        -Message "Public entry points should link to the issue templates."
+}
+
+foreach ($guide in @($englishGettingStarted, $chineseGettingStarted)) {
+    foreach ($source in @("CMakeLists.txt", "main.cpp", "qt_report.cpp")) {
+        Assert-ContainsText -Text $guide -ExpectedText ".. literalinclude:: ../../samples/quickstart/$source" `
+            -Message "Both guides should display the example sources built by CMake."
+    }
+}
+
 foreach ($marker in @(
         'data-featherdoc-language-switch="global"',
         'data-featherdoc-language-select="global"',

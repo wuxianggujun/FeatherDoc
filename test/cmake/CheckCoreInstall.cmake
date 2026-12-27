@@ -1,0 +1,21 @@
+cmake_minimum_required(VERSION 3.20)
+
+# Use only the files from this install. A parent directory may itself contain
+# the word "pdf", and old files in reused prefixes are not part of the manifest.
+file(STRINGS "${BUILD_DIR}/install_manifest.txt" installed_files ENCODING UTF-8)
+get_filename_component(prefix "${INSTALL_PREFIX}" ABSOLUTE)
+set(has_core FALSE)
+foreach(path IN LISTS installed_files)
+    file(RELATIVE_PATH relative "${prefix}" "${path}")
+    string(TOLOWER "${relative}" relative)
+    if(relative MATCHES "pdf|freetype|harfbuzz|libpng|zlib")
+        message(FATAL_ERROR "Default install included an optional PDF artifact: ${relative}")
+    endif()
+    if(relative MATCHES "/featherdocconfig[.]cmake$")
+        set(has_core TRUE)
+    endif()
+endforeach()
+if(NOT has_core)
+    message(FATAL_ERROR "FeatherDocConfig.cmake missing from default installation")
+endif()
+message(STATUS "Default FeatherDoc install contains no PDF artifacts")

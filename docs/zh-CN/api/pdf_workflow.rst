@@ -21,37 +21,70 @@ PDF 支持仍是实验性、显式开启的能力。本页是 ``export-pdf`` 和
      - ``-DFEATHERDOC_BUILD_PDF_IMPORT=ON``
      - 启用 ``featherdoc_cli import-pdf`` 使用的 PDFium 文本导入器。
 
-使用 CLI 入口前，需要先构建 PDF 能力：
+两个开关彼此独立，默认均为 ``OFF``。仅导入时只启用
+``-DFEATHERDOC_BUILD_PDF_IMPORT=ON`` 并提供 PDFium。下面的根工程示例
+为 CLI 同时启用两个方向，需要提前准备两套依赖。
 
-PDF 导出必须使用 ``-DFEATHERDOC_BUILD_PDF=ON`` 配置；PDF 导入还必须启用
-``-DFEATHERDOC_BUILD_PDF_IMPORT=ON``。
+即使显式启用导出，PDFio 也默认使用本地源码。只有需要由 CMake 下载时才传入
+``-DFEATHERDOC_FETCH_PDFIO=ON`` 并省略本地源码路径。
 
 .. code-block:: sh
 
-   cmake -S . -B build-pdf -DFEATHERDOC_BUILD_PDF=ON -DFEATHERDOC_BUILD_PDF_IMPORT=ON -DBUILD_CLI=ON
+   cmake -S . -B build-pdf -DFEATHERDOC_BUILD_PDF=ON -DFEATHERDOC_BUILD_PDF_IMPORT=ON -DBUILD_CLI=ON -DFEATHERDOC_PDFIO_SOURCE_DIR="$PWD/tmp/pdfio-src" -DFEATHERDOC_FETCH_PDFIO=OFF
+   cmake --build build-pdf --config Release --target featherdoc_cli --parallel 1
 
 模块与发布边界
 --------------
 
-PDF 目前保留在 FeatherDoc 同一仓库中，但已通过独立的 ``FeatherDoc::Pdf``、
-``FeatherDoc::PdfImport`` target、条件编译的 CLI 源码和独立依赖提供器与 Word/Core
-隔离。默认构建不会下载或编译 PDFio、FreeType、HarfBuzz、PNG 或 PDFium，也不会
-注册 PDF CLI 命令。
+默认的 Word 工程不加载 ``pdf/`` 子工程，不下载 PDF 依赖，不注册 PDF 命令。
+普通 ``cmake --install`` 不安装 PDF 库、头文件、工作流文档或带 PDF 的 CLI。
+即使构建时开启了转换功能，安装扩展也要单独指定 ``--component FeatherDocPdf``。
 
-当 PDF writer 的 FreeType、ZLIB、PNG 与启用的 HarfBuzz 都是可发现的 CMake package
-target 时，安装包会导出 ``Pdf`` 组件；消费方显式请求并链接它：
+只需要 C++ 库时，先按 :doc:`../getting_started` 将核心库安装到 ``build/install``。
+在仓库根目录执行以下命令即可单独构建写入器。示例使用已有的 PDFio v1.6.3 源码，
+并假定 CMake 能找到 FreeType、ZLIB、PNG 和启用时的 HarfBuzz。
+
+.. code-block:: sh
+
+   cmake -S pdf -B build/writer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/install" -DFEATHERDOC_BUILD_PDF=ON -DFEATHERDOC_FETCH_PDFIO=OFF -DFEATHERDOC_PDFIO_SOURCE_DIR="$PWD/tmp/pdfio-src"
+   cmake --build build/writer --config Release --target FeatherDocPdf --parallel 1
+   cmake --install build/writer --config Release --component FeatherDocPdf --prefix build/pdf-install
+
+只需导入时，使用全新的构建目录，将 ``PDFium_DIR`` 指向 ``PDFiumConfig.cmake`` 所在目录。
+
+.. code-block:: sh
+
+   cmake -S pdf -B build/reader -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/install" -DFEATHERDOC_BUILD_PDF_IMPORT=ON -DFEATHERDOC_PDFIUM_PROVIDER=package -DPDFium_DIR="$PWD/tmp/pdfium"
+   cmake --build build/reader --config Release --target FeatherDocPdfImport --parallel 1
+   cmake --install build/reader --config Release --component FeatherDocPdf --prefix build/reader-install
+
+同时使用两项能力时，在同一个 ``pdf/`` 构建目录开启两个开关，构建两个目标后安装一次。
+消费方通过 ``CMAKE_PREFIX_PATH`` 同时指定核心和扩展的安装前缀，例如
+``-DCMAKE_PREFIX_PATH="$PWD/build/install;$PWD/build/pdf-install"``。消费静态扩展时还需提供相应的链接依赖，例如导入所需的 PDFium。
+使用共享扩展时须准备好运行库，消费方不再查找扩展的私有开发包。
+集成 CLI 仅在所有启用的模块都能安装时才进入扩展安装包。
 
 .. code-block:: cmake
 
-   find_package(FeatherDoc CONFIG REQUIRED COMPONENTS Core Pdf)
+   find_package(FeatherDocPdf CONFIG REQUIRED COMPONENTS Pdf)
    target_link_libraries(my_app PRIVATE FeatherDoc::Pdf)
 
-依赖查找只在请求 ``Pdf`` 时发生，只消费 ``Core`` / ``Word`` 不会引入 PDF 依赖。
-如果 writer 使用仓库内 fallback 依赖构建，它仍只在构建树可用，安装包不会伪装成
-已发布组件，外部消费方请求 ``Pdf`` 时会明确失败。``PdfImport`` 也只有在 PDFium
-来自可发现 package 时才允许安装。这个边界允许继续在同仓库复用文档模型和端到端
-测试；未来若 PDF 的发布节奏、ABI 或依赖治理需要独立，可以再迁出 target，无需现在
-拆分仓库。
+读入时改用组件 ``PdfImport`` 和目标 ``FeatherDoc::PdfImport``。扩展依赖构建它时所用的
+同版本核心。原来的 ``find_package(FeatherDoc CONFIG REQUIRED COMPONENTS Core Pdf)``
+仍可转到独立包。只请求 ``Core`` 或 ``Word`` 时不查找扩展。
+如需使用备用源码，将 ``FEATHERDOC_PDF_THIRD_PARTY_DIR`` 指向 PDFium 源码的 ``third_party`` 目录。
+写入器使用备用源码、读入器使用源码或预编译文件路径时，对应库仅在构建目录可用。
+每次切换配置都应使用干净的安装前缀，CMake 不会自动删除旧文件。
+
+Windows 下可运行 ``scripts/run_install_find_package_smoke.ps1 -PdfInstallDir build/reader-install -PdfiumDir tmp/pdfium``
+验证单独安装的导入器。脚本用单页 PDF 测试读取。双向安装时，它直接读取本轮写出的 PDF，
+保存并重开 DOCX 核对文字。两种情况都会测试独立包和兼容入口。
+
+导入器将 UTF-16 代理对合并为一个字符，支持基本多文种平面以外的扩展汉字。
+孤立的代理码元会替换成 U+FFFD。
+导入器从 PDFium 当前页的文字对象读取 Unicode ``ActualText``。即使 PDF 内部对象顺序
+与实际页序不同，空白页也会保留。一个标记下的多个字形共用一段文字，
+不同标记下的相同文字和同页未标记的正文都会保留。
 
 PDF 导出
 --------
@@ -278,6 +311,14 @@ PDF 导入 JSON 诊断
      "disposition": "merged_with_previous_table",
      "blocker": "none"
    }
+
+向已打开的 ``Document`` 导入时，只有成功后才替换内容，并保留原路径。
+失败时原有编辑和段落句柄仍可使用。新建且尚未打开的目标可能保留已导入的部分内容，
+保存前请先检查 ``result.success``。返回的计数记录导入进度。
+
+显式传入 ``content_blocks`` 时，同一类型的索引不能重复或越界。列锚点可以留空，
+也可以按列提供严格递增的有限坐标。单元格跨度须在表格内，且不能覆盖其他有文字的单元格。
+空白页会中断跨页续表。
 
 ``inconsistent_source_rows`` 是内部一致性保护；
 当前 parser 会按检测到的列锚点补齐候选表的每一行，因此正常导入不应把它当作稳定的用户可触发

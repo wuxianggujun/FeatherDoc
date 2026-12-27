@@ -36,22 +36,11 @@ struct FloatingTextExclusion {
 [[nodiscard]] std::string
 image_extension_for_content_type(std::string_view content_type);
 
-[[nodiscard]] bool
-is_pdfio_supported_image_content_type(std::string_view content_type);
-
 [[nodiscard]] double image_dpi(
     const PdfDocumentAdapterOptions &options) noexcept;
 
 [[nodiscard]] double pixels_to_points(
     std::uint32_t pixels, const PdfDocumentAdapterOptions &options);
-
-[[nodiscard]] std::filesystem::path
-inline_image_output_path(const featherdoc::inline_image_info &image,
-                         std::string_view extension);
-
-[[nodiscard]] std::filesystem::path
-drawing_image_output_path(const featherdoc::drawing_image_info &image,
-                          std::string_view extension);
 
 void scale_image_to_fit(double &width_points, double &height_points,
                         double max_width_points,

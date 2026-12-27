@@ -1,7 +1,7 @@
 后续任务清单（中文）
 ====================
 
-状态日期：2026-08-27
+状态日期：2026-12-25
 
 本页是当前长任务的可执行 backlog。Word/DOCX 收尾后项目进入维护模式，
 本页后续只记录 bug、安全、兼容性、构建、测试和文档维护项。它承接
@@ -35,11 +35,17 @@ P0：当前发布与 CI 守护
    * Docs Pages 必须保持绿色。
    * Linux CMake CI、macOS CMake CI、Windows MSVC CI 若失败，先抓日志定位。
    * Windows MSVC CI 仍是最高风险入口，因为它同时覆盖 MSVC、PowerShell、UTF-8 和发布资产预览。
-   * ``v1.13.3`` 已于北京时间 2026-07-15 正式发布；tag、GitHub Release 和三份
-     正式资产均已复核，发布提交为
-     ``f6d97cd7d28010942d479651cc6c27619543da38``。本次 ``v1.13.4`` 版本元数据
-     提交后仍须确认对应 CI 全绿，再创建 tag，不回写或移动既有 tag。最新 CI 状态
-     仍以 ``gh run list --branch dev`` 为准。
+   * `v1.13.4 <https://github.com/wuxianggujun/FeatherDoc/releases/tag/v1.13.4>`_
+     已于 2026-08-27（UTC）发布，提交为 ``adf23fae6b458c81ef81aebd7fd8910d4211e1cb``。
+     最新 CI 状态以 ``gh run list --branch dev`` 为准。
+   * Issues 已开启，Bug 和功能建议均可从
+     `反馈入口 <https://github.com/wuxianggujun/FeatherDoc/issues/new/choose>`_ 提交。
+     遇到文本丢失时，分别核对打开后、编辑后以及保存重开后的文本和部件 XML。
+   * 安装验收先用干净前缀执行 ``test/cmake/CheckCoreInstall.cmake``，确认 Word 包没有 PDF
+     文件。只有显式验证转换能力时才单独构建 ``pdf/``、安装 ``FeatherDocPdf`` 组件。
+   * 模板回归要核对汇总与单份渲染报告中的 ``request.bindings``，确认书签和文本仍是结构化字段。
+   * 2026-12-25 检查时，``security-sanitizers-fuzz.yml`` 的 GitHub 状态为
+     ``disabled_inactivity``。发布前复核工作流是否已恢复，核对待发布提交的检查结果。
    * 已修复 Windows MSVC 中 ``release_candidate_visual_verdict`` 和
      ``release_candidate_visual_verdict_reports`` 的 release material safety
      失败：入口材料现在保留完整 project-template governance contract，
@@ -87,7 +93,7 @@ P0：Word/DOCX 安全与兼容性
    已用中文、日文和 emoji 路径完成保存与重开，shared library SONAME 已验证为
    ``libFeatherDoc.so.1.13``。Windows MSVC、Linux GCC/Clang、macOS 和原生 Ubuntu
    sanitizer/fuzz CI 均已通过，Windows Unicode 回归与 Darwin 目录同步已收口。
-6. 本次 ``v1.13.4`` 修复覆盖 ZIP entry 的非法 UTF-8、重复/大小写歧义、路径穿越，
+6. 已发布的 ``v1.13.4`` 修复覆盖 ZIP entry 的非法 UTF-8、重复/大小写歧义、路径穿越，
    lazy reopen / 图片提取 / 保存源复制的全包复验和 reader close 错误，Custom XML
    语义限制，深层 XML 迭代遍历，图片 parser/字号数值边界，恶意 ``gridSpan`` 与
    63 列上限，编号/review/tracked-change ID 耗尽及相关失败原子性，``Document`` move

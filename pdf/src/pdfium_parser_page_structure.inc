@@ -3,7 +3,7 @@ detect_table_candidates(std::vector<PdfParsedTextLine> &lines) {
     const auto candidate_lines = collect_candidate_lines(lines);
     std::vector<PdfParsedTableCandidate> tables;
 
-    if (candidate_lines.size() < 3U) {
+    if (candidate_lines.size() < 2U) {
         return tables;
     }
 
@@ -42,7 +42,8 @@ detect_table_candidates(std::vector<PdfParsedTextLine> &lines) {
                 lines[row.line_index].table_candidate_index = table_index;
             }
             tables.push_back(std::move(table));
-            gap_index = run_end;
+            // The last accepted row is run_end + 1. Do not reuse it.
+            gap_index = run_end + 1U;
         }
     }
 

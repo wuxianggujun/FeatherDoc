@@ -1,51 +1,3 @@
-namespace {
-
-auto section_text_requires_preserved_space(std::string_view text) -> bool {
-    if (text.empty()) {
-        return false;
-    }
-
-    const auto is_space = [](char value) {
-        return std::isspace(static_cast<unsigned char>(value)) != 0;
-    };
-    return is_space(text.front()) || is_space(text.back());
-}
-
-auto checked_append_section_text_paragraph(pugi::xml_node root,
-                                           std::string_view text) -> bool {
-    auto paragraph =
-        featherdoc::detail::checked_append_xml_element(root, "w:p");
-    if (paragraph == pugi::xml_node{}) {
-        return false;
-    }
-    if (text.empty()) {
-        return true;
-    }
-
-    auto run =
-        featherdoc::detail::checked_append_xml_element(paragraph, "w:r");
-    auto text_node =
-        featherdoc::detail::checked_append_xml_element(run, "w:t");
-    if (run == pugi::xml_node{} || text_node == pugi::xml_node{}) {
-        return false;
-    }
-
-    if (section_text_requires_preserved_space(text) &&
-        !featherdoc::detail::checked_append_xml_attribute(
-            text_node, "xml:space", "preserve")) {
-        return false;
-    }
-
-    auto text_content = text_node.append_child(pugi::node_pcdata);
-    if (text_content == pugi::xml_node{}) {
-        return false;
-    }
-    const auto text_buffer = std::string{text};
-    return text_content.set_value(text_buffer.c_str());
-}
-
-} // namespace
-
 bool Document::replace_section_related_part_text(
     xml_part_state &part, const char *part_root_name,
     std::string_view replacement_text) {
@@ -80,8 +32,8 @@ bool Document::replace_section_related_part_text(
     try {
         const auto paragraphs = split_plain_text_paragraphs(replacement_text);
         for (const auto &paragraph_text : paragraphs) {
-            if (!checked_append_section_text_paragraph(replacement_root,
-                                                       paragraph_text)) {
+            if (!featherdoc::detail::append_plain_text_paragraph(
+                    replacement_root, paragraph_text)) {
                 (void)featherdoc::detail::
                     set_xml_document_mutation_allocation_failure(
                         this->last_error_info, part.entry_name);
